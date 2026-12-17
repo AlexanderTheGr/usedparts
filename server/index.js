@@ -52,6 +52,14 @@ app.use((err, req, res, next) => {
 });
 
 const PORT = process.env.PORT || 3000;
-await mongoose.connect(process.env.MONGODB_URI);
-await ensureDefaults();
-app.listen(PORT, () => console.log(`usedparts: http://localhost:${PORT}`));
+// Χωρίς top-level await: το Passenger (Plesk) φορτώνει το startup file με require().
+async function start() {
+  await mongoose.connect(process.env.MONGODB_URI);
+  await ensureDefaults();
+  app.listen(PORT, () => console.log(`usedparts: http://localhost:${PORT}`));
+}
+
+start().catch((err) => {
+  console.error('Αποτυχία εκκίνησης:', err);
+  process.exit(1);
+});

@@ -14,12 +14,3 @@ export async function ensureDefaults() {
   }
 }
 
-// npm run seed
-if (process.argv[1]?.replace(/\\/g, '/').endsWith('server/seed.js')) {
-  await import('./env.js');
-  const { default: mongoose } = await import('mongoose');
-  await mongoose.connect(process.env.MONGODB_URI);
-  await ensureDefaults();
-  console.log('ok');
-  await mongoose.disconnect();
-}
