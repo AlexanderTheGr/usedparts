@@ -1,0 +1,57 @@
+import { ROOT } from './env.js';
+import path from 'node:path';
+import fs from 'node:fs';
+import express from 'express';
+import mongoose from 'mongoose';
+import { signToken, requireAuth } from './lib/auth.js';
+import catalog from './routes/catalog.js';
+import vehicles from './routes/vehicles.js';
+import parts from './routes/parts.js';
+import templates from './routes/templates.js';
+import exportRoutes from './routes/export.js';
+import { ensureDefaults } from './seed.js';
+
+
+const app = express();
+app.disable('x-powered-by');
+app.use(express.json({ limit: '2mb' }));
+
+const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || 'uploads');
+fs.mkdirSync(UPLOAD_DIR, { recursive: true });
+app.use('/uploads', express.static(UPLOAD_DIR, { maxAge: '30d' }));
+
+app.get('/api/health', (req, res) => res.json({ ok: true, db: mongoose.connection.readyState === 1 }));
+
+app.post('/api/auth/login', (req, res) => {
+  const { username, password } = req.body || {};
+  if (username === process.env.ADMIN_USER && password === process.env.ADMIN_PASS) {
+    return res.json({ token: signToken(username), user: username });
+  }
+  res.status(401).json({ error: 'Λάθος στοιχεία' });
+});
+
+app.use('/api/export', exportRoutes); // προστατεύεται με ?key=
+app.use('/api/catalog', requireAuth, catalog);
+app.use('/api/vehicles', requireAuth, vehicles);
+app.use('/api/parts', requireAuth, parts);
+app.use('/api/templates', requireAuth, templates);
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
+
+// React build
+const DIST = path.join(ROOT, 'client', 'dist');
+if (fs.existsSync(DIST)) {
+  app.use(express.static(DIST));
+  app.get('*', (req, res) => res.sendFile(path.join(DIST, 'index.html')));
+}
+
+app.use((err, req, res, next) => {
+  if (err.name === 'CastError') return res.status(400).json({ error: 'Μη έγκυρο id' });
+  if (err.code === 11000) return res.status(409).json({ error: 'Διπλότυπη εγγραφή' });
+  console.error(err);
+  res.status(err.status || 500).json({ error: err.message || 'Σφάλμα διακομιστή' });
+});
+
+const PORT = process.env.PORT || 3000;
+await mongoose.connect(process.env.MONGODB_URI);
+await ensureDefaults();
+app.listen(PORT, () => console.log(`usedparts: http://localhost:${PORT}`));
