@@ -6,10 +6,11 @@ import { nextSeq } from '../models/Counter.js';
 import { getProvider } from '../providers/index.js';
 import { buildContext, renderPattern } from '../lib/title.js';
 import { ah } from '../lib/async.js';
+import { normalizeVin, validateVin } from '../lib/vin.js';
 
 const r = Router();
 
-const EDITABLE = ['color', 'mileage', 'registration', 'stockNo', 'notes', 'status', 'year', 'make', 'model', 'variant', 'engine', 'engineCode', 'fuel', 'kw', 'hp', 'ccm', 'bodyType'];
+const EDITABLE = ['vin', 'color', 'mileage', 'registration', 'stockNo', 'notes', 'status', 'year', 'make', 'model', 'variant', 'engine', 'engineCode', 'fuel', 'kw', 'hp', 'ccm', 'bodyType'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 
 r.get('/', ah(async (req, res) => {
@@ -23,10 +24,10 @@ r.get('/', ah(async (req, res) => {
   const vehicles = await Vehicle.find(filter).select('-categories -provider.raw').sort({ createdAt: -1 }).limit(200).lean();
   const counts = await Part.aggregate([
     { $match: { vehicle: { $in: vehicles.map((v) => v._id) } } },
-    { $group: { _id: '$vehicle', n: { $sum: 1 } } },
+    { $group: { _id: '$vehicle', n: { $sum: 1 }, value: { $sum: { $ifNull: ['$price', 0] } } } },
   ]);
-  const cm = Object.fromEntries(counts.map((c) => [c._id.toString(), c.n]));
-  res.json(vehicles.map((v) => ({ ...v, partsCount: cm[v._id.toString()] || 0 })));
+  const cm = Object.fromEntries(counts.map((c) => [c._id.toString(), c]));
+  res.json(vehicles.map((v) => ({ ...v, partsCount: cm[v._id.toString()]?.n || 0, partsValue: cm[v._id.toString()]?.value || 0 })));
 }));
 
 // Δημιουργία: { vin } ή { vehicleId (τύπος provider), ...στοιχεία }
@@ -35,7 +36,9 @@ r.post('/', ah(async (req, res) => {
   const body = req.body || {};
   let data;
   if (body.vin) {
-    const vin = body.vin.toUpperCase().trim();
+    const vin = normalizeVin(body.vin);
+    const bad = validateVin(vin);
+    if (bad) return res.status(400).json({ error: bad });
     const existing = await Vehicle.findOne({ vin });
     if (existing) return res.status(409).json({ error: 'Υπάρχει ήδη όχημα με αυτό το VIN', vehicle: existing });
     const dec = await p.decodeVin(vin);
@@ -47,7 +50,8 @@ r.post('/', ah(async (req, res) => {
   } else {
     return res.status(400).json({ error: 'Δώσε vin ή vehicleId' });
   }
-  Object.assign(data, pick(body, EDITABLE));
+  const { vin: _vin, ...extra } = pick(body, EDITABLE); // το VIN το ορίζει μόνο ο κλάδος vin
+  Object.assign(data, extra);
   const v = await Vehicle.create(data);
   res.status(201).json(v);
 }));
@@ -59,7 +63,16 @@ r.get('/:id', ah(async (req, res) => {
 }));
 
 r.patch('/:id', ah(async (req, res) => {
-  const v = await Vehicle.findByIdAndUpdate(req.params.id, pick(req.body, EDITABLE), { new: true }).select('-categories');
+  const set = pick(req.body, EDITABLE);
+  const update = { $set: set };
+  if ('vin' in set) {
+    set.vin = normalizeVin(set.vin);
+    if (!set.vin) { delete set.vin; update.$unset = { vin: 1 }; } // κενό = χωρίς VIN (sparse unique)
+    else { const bad = validateVin(set.vin); if (bad) return res.status(400).json({ error: bad }); }
+  }
+  const v = await Vehicle.findByIdAndUpdate(req.params.id, update, { new: true, runValidators: true }).select('-categories');
+  if (!v) return res.status(404).json({ error: 'Δεν βρέθηκε' });
+  if ('vin' in req.body) await Part.updateMany({ vehicle: v._id }, v.vin ? { $set: { vin: v.vin } } : { $unset: { vin: 1 } });
   res.json(v);
 }));
 
@@ -90,12 +103,24 @@ r.get('/:id/categories/:catId/oem', ah(async (req, res) => {
 }));
 
 // Μαζική δημιουργία ανταλλακτικών από επιλεγμένες κατηγορίες
-// body: { categories: [{ id, name, path }], templateId?, price?, status?, fetchOem?: true }
+// body: { categories: [{ id, name, path }], templateId?, price?, condition?, location?, status?, fetchOem?: true }
+// Κατηγορίες που έχουν ήδη καταχώρηση για το όχημα παραλείπονται. Απάντηση: { created: [...], skipped }
 r.post('/:id/parts', ah(async (req, res) => {
   const v = await Vehicle.findById(req.params.id);
   if (!v) return res.status(404).json({ error: 'Δεν βρέθηκε' });
-  const { categories = [], templateId, price, status = 'draft', fetchOem = true } = req.body || {};
-  if (!categories.length) return res.status(400).json({ error: 'Δεν επιλέχθηκαν κατηγορίες' });
+  const { templateId, price, condition, location, status = 'draft', fetchOem = true } = req.body || {};
+  const requested = req.body?.categories || [];
+  if (!requested.length) return res.status(400).json({ error: 'Δεν επιλέχθηκαν κατηγορίες' });
+  const taken = new Set((await Part.distinct('categoryId', { vehicle: v._id })).map(String));
+  const categories = [];
+  for (const c of requested) {
+    const cid = String(c?.id ?? '');
+    if (!cid || taken.has(cid)) continue;
+    taken.add(cid);
+    categories.push(c);
+  }
+  const skipped = requested.length - categories.length;
+  if (!categories.length) return res.json({ created: [], skipped });
 
   const tpl = (templateId && (await TitleTemplate.findById(templateId))) || (await TitleTemplate.findOne({ isDefault: true }));
   const pattern = tpl?.pattern || '{category} {make} {model} {year} {engine}';
@@ -119,12 +144,14 @@ r.post('/:id/parts', ah(async (req, res) => {
       title: renderPattern(pattern, ctx),
       description: tpl?.descriptionPattern ? renderPattern(tpl.descriptionPattern, ctx) : undefined,
       price: price ?? undefined,
+      condition: condition || undefined,
+      location: location || undefined,
       status,
     });
   }
   const created = await Part.insertMany(docs);
   if (v.status === 'in_stock') { v.status = 'dismantling'; await v.save(); }
-  res.status(201).json(created);
+  res.status(201).json({ created, skipped });
 }));
 
 export default r;

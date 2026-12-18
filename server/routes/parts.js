@@ -21,7 +21,8 @@ const upload = multer({
   fileFilter: (req, file, cb) => cb(null, /^image\//.test(file.mimetype)),
 });
 
-const EDITABLE = ['title', 'description', 'oemCodes', 'condition', 'price', 'quantity', 'location', 'status', 'channels'];
+const EDITABLE = ['title', 'description', 'oemCodes', 'condition', 'price', 'cost', 'quantity', 'location', 'status', 'channels'];
+const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 
 r.get('/', ah(async (req, res) => {
@@ -30,9 +31,14 @@ r.get('/', ah(async (req, res) => {
   if (status) filter.status = status;
   if (vehicle) filter.vehicle = vehicle;
   if (category) filter.categoryId = category;
-  if (q) {
-    const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [{ title: rx }, { sku: rx }, { oemCodes: rx }, { vin: rx }];
+  if (q && q.trim()) {
+    // Κάθε λέξη πρέπει να ταιριάζει κάπου. Στους γνήσιους κωδικούς αγνοούνται κενά, τελείες, παύλες.
+    filter.$and = q.trim().split(/\s+/).map((w) => {
+      const rx = new RegExp(esc(w), 'i');
+      const chars = [...w.replace(/[^\p{L}\p{N}]/gu, '')].map(esc);
+      const loose = chars.length ? new RegExp(chars.join('[\\s./-]?'), 'i') : rx;
+      return { $or: [{ title: rx }, { sku: rx }, { vin: rx }, { categoryName: rx }, { location: rx }, { oemCodes: loose }] };
+    });
   }
   const lim = Math.min(Number(limit) || 50, 500);
   const [items, total] = await Promise.all([

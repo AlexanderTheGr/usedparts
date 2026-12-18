@@ -47,17 +47,22 @@ export default function PartsTable({ items, reload, showVehicle = true }) {
               <td><input type="checkbox" checked={sel.has(p._id)} onChange={() => toggle(p._id)} /></td>
               <td>{p.photos?.[0] ? <img className="thumb" src={photoUrl(p.photos[0])} /> : <div className="thumb" />}</td>
               <td><Link to={`/parts/${p._id}`}>{p.sku}</Link></td>
-              <td><Link to={`/parts/${p._id}`}>{p.title}</Link><div className="muted" style={{ fontSize: 12 }}>{[...(p.categoryPath || []), p.categoryName].join(' › ')}</div></td>
+              <td><Link to={`/parts/${p._id}`}>{p.title}</Link><div className="muted" style={{ fontSize: 12 }}>{[...(p.categoryPath || []), p.categoryName].join(' › ')}{p.location ? ` · θέση ${p.location}` : ''}</div></td>
               {showVehicle && <td>{p.vehicle && <Link to={`/vehicles/${p.vehicle._id}`}>{vehicleLabel(p.vehicle)}</Link>}</td>}
               <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{p.oemCodes?.join(', ')}</td>
               <td><input className="price-in" type="number" step="0.01" defaultValue={p.price ?? ''} key={p.price} onBlur={(e) => savePrice(p, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} /></td>
-              <td><span className={`tag ${p.status}`}>{STATUS[p.status]}</span></td>
+              <td>
+                <select className={`tag status-select ${p.status}`} value={p.status} onChange={async (e) => { await api(`/parts/${p._id}`, { method: 'PATCH', body: { status: e.target.value } }); reload(); }}>
+                  {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+                </select>
+              </td>
               <td className="muted">{[p.channels?.cargr && 'Car.gr', p.channels?.web && 'Web'].filter(Boolean).join(', ')}</td>
             </tr>
           ))}
           {!items.length && <tr><td colSpan="9" className="muted">Δεν υπάρχουν ανταλλακτικά.</td></tr>}
         </tbody>
       </table>
+      {items.length > 0 && <p className="muted right">Αξία λίστας: {items.reduce((s, p) => s + (p.price || 0), 0).toLocaleString('el-GR', { style: 'currency', currency: 'EUR' })}</p>}
     </>
   );
 }

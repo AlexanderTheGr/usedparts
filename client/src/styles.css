@@ -30,6 +30,11 @@ th { font-size: 12px; color: var(--muted); font-weight: 600; background: #fafbfc
 tr:hover td { background: #fafcff; }
 .muted { color: var(--muted); }
 .error { color: var(--danger); margin: 8px 0; }
+.notice { background: #e3f4e5; color: var(--ok); border-radius: 8px; padding: 9px 12px; margin-bottom: 16px; }
+.photo.main { outline: 2px solid var(--primary); }
+.photo .badge { position: absolute; top: 4px; left: 4px; background: var(--primary); color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 8px; }
+.status-select { padding: 3px 6px; font-size: 12px; border-radius: 10px; }
+.right { text-align: right; }
 .tag { display: inline-block; padding: 2px 8px; border-radius: 10px; font-size: 12px; background: #eef1f5; }
 .tag.active { background: #e3f4e5; color: var(--ok); } .tag.sold { background: #fde8e8; color: var(--danger); } .tag.reserved { background: #fff4d6; }
 .tabs { display: flex; gap: 4px; margin-bottom: 14px; }

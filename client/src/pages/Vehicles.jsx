@@ -16,7 +16,7 @@ export default function Vehicles() {
         <input placeholder="Αναζήτηση VIN, μάρκα, μοντέλο, πινακίδα, κωδ. αποθήκης" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: '100%' }} />
       </div>
       <table>
-        <thead><tr><th>Όχημα</th><th>VIN</th><th>Κινητήρας</th><th>Χλμ</th><th>Κατάσταση</th><th>Ανταλλακτικά</th><th>Καταχώρηση</th></tr></thead>
+        <thead><tr><th>Όχημα</th><th>VIN</th><th>Κινητήρας</th><th>Χλμ</th><th>Κατάσταση</th><th>Ανταλλακτικά</th><th>Αξία</th><th>Καταχώρηση</th></tr></thead>
         <tbody>
           {rows.map((v) => (
             <tr key={v._id}>
@@ -26,10 +26,11 @@ export default function Vehicles() {
               <td>{v.mileage?.toLocaleString('el-GR')}</td>
               <td><span className="tag">{VSTATUS[v.status]}</span></td>
               <td>{v.partsCount}</td>
+              <td>{v.partsValue ? v.partsValue.toLocaleString('el-GR', { style: 'currency', currency: 'EUR' }) : ''}</td>
               <td className="muted">{new Date(v.createdAt).toLocaleDateString('el-GR')}</td>
             </tr>
           ))}
-          {!rows.length && <tr><td colSpan="7" className="muted">Δεν υπάρχουν οχήματα.</td></tr>}
+          {!rows.length && <tr><td colSpan="8" className="muted">Δεν υπάρχουν οχήματα.</td></tr>}
         </tbody>
       </table>
     </>

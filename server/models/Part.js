@@ -19,6 +19,7 @@ const PartSchema = new mongoose.Schema(
     description: String,
     condition: { type: String, enum: ['used', 'used_good', 'used_damaged', 'refurbished', 'new'], default: 'used' },
     price: Number,
+    cost: Number, // κόστος (εσωτερικό, δεν βγαίνει στα feeds)
     currency: { type: String, default: 'EUR' },
     quantity: { type: Number, default: 1 },
     location: String, // ράφι / θέση αποθήκης

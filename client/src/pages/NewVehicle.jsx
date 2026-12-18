@@ -8,6 +8,7 @@ const Extra = ({ f, setF }) => (
     <label>Χρώμα<input value={f.color || ''} onChange={(e) => setF({ ...f, color: e.target.value })} /></label>
     <label>Πινακίδα<input value={f.registration || ''} onChange={(e) => setF({ ...f, registration: e.target.value })} /></label>
     <label>Κωδ. αποθήκης<input value={f.stockNo || ''} onChange={(e) => setF({ ...f, stockNo: e.target.value })} /></label>
+    <label style={{ gridColumn: '1 / -1' }}>Σημειώσεις<textarea rows={2} style={{ minHeight: 0 }} value={f.notes || ''} onChange={(e) => setF({ ...f, notes: e.target.value })} /></label>
   </div>
 );
 
@@ -60,8 +61,9 @@ export default function NewVehicle() {
         <div className="card">
           <div className="row">
             <input style={{ width: 280, fontFamily: 'monospace', fontSize: 16, textTransform: 'uppercase' }} maxLength={17} placeholder="π.χ. WVWZZZAUZFW123456" value={vin} onChange={(e) => setVin(e.target.value.toUpperCase())} onKeyDown={(e) => e.key === 'Enter' && decode()} />
-            <button className="btn" onClick={decode} disabled={vin.trim().length !== 17}>Αναγνώριση</button>
+            <button className="btn" onClick={decode} disabled={vin.trim().length !== 17 || /[IOQ]/.test(vin)}>Αναγνώριση</button>
             <span className="muted">{vin.length}/17</span>
+            {/[IOQ]/.test(vin) && <span className="error">Το VIN δεν περιέχει I, O ή Q</span>}
           </div>
           {decoded && (
             <div style={{ marginTop: 14 }}>

@@ -28,7 +28,7 @@ r.delete('/:id', ah(async (req, res) => {
 r.post('/preview', ah(async (req, res) => {
   const sample = {
     vehicle: { make: 'VOLKSWAGEN', model: 'GOLF VII (5G1)', variant: '1.6 TDI', year: 2015, yearFrom: 2012, yearTo: 2020, engine: '1.6 TDI', engineCode: 'CLHA', fuel: 'Diesel', kw: 77, hp: 105, ccm: 1598, vin: 'WVWZZZAUZFW000001' },
-    part: { categoryName: 'Φανάρι εμπρός αριστερό', oemCodes: ['5G1941005', '5G1941005A'], sku: 'P000123' },
+    part: { categoryName: 'Φανάρι εμπρός αριστερό', categoryPath: ['Φωτισμός'], oemCodes: ['5G1941005', '5G1941005A'], sku: 'P000123' },
   };
   const ctx = buildContext(sample);
   res.json({ title: renderPattern(req.body.pattern, ctx), description: renderPattern(req.body.descriptionPattern || '', ctx) });

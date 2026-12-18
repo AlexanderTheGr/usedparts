@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api.js';
 
-const VARS = ['category', 'make', 'model', 'variant', 'year', 'yearFrom', 'yearTo', 'engine', 'engineCode', 'fuel', 'kw', 'hp', 'ccm', 'oem', 'oemAll', 'vin', 'sku'];
+const VARS = ['category', 'categoryPath', 'group', 'make', 'model', 'variant', 'year', 'years', 'yearFrom', 'yearTo', 'engine', 'engineCode', 'fuel', 'kw', 'hp', 'ccm', 'oem', 'oemAll', 'vin', 'sku'];
 const empty = { name: '', pattern: '', descriptionPattern: '', isDefault: false };
 
 export default function Templates() {
