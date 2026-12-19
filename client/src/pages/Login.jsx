@@ -15,8 +15,10 @@ export default function Login() {
     } catch (e) { setErr(e.message); }
   };
   return (
+    <div className="login-page">
     <form className="card login" onSubmit={submit}>
       <h1>UsedParts</h1>
+      <p className="muted login-sub">Διαχείριση μεταχειρισμένων ανταλλακτικών</p>
       <label>Χρήστης<input value={f.username} onChange={(e) => setF({ ...f, username: e.target.value })} autoFocus /></label>
       <br />
       <label>Κωδικός<input type="password" value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} /></label>
@@ -24,5 +26,6 @@ export default function Login() {
       <br />
       <button className="btn primary">Σύνδεση</button>
     </form>
+    </div>
   );
 }

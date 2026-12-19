@@ -9,6 +9,7 @@ import Parts from './pages/Parts.jsx';
 import PartEdit from './pages/PartEdit.jsx';
 import Templates from './pages/Templates.jsx';
 import Translations from './pages/Translations.jsx';
+import PriceList from './pages/PriceList.jsx';
 
 const KIND_LABEL = { article: 'κατηγορίες / είδη', group: 'σχέδια', equipment: 'εξοπλισμός', term: 'γλωσσάρι' };
 
@@ -37,10 +38,22 @@ function TranslationsLink() {
   );
 }
 
+// Γονική σελίδα για το «Πίσω»: /parts/123 → /parts, /vehicles/new → /vehicles. Στις κεντρικές σελίδες δεν υπάρχει.
+const SECTION = { vehicles: 'Οχήματα', parts: 'Ανταλλακτικά', templates: 'Πρότυπα τίτλων', translations: 'Μεταφράσεις', pricelist: 'Τιμοκατάλογος' };
+function parentOf(pathname) {
+  const seg = pathname.split('/').filter(Boolean);
+  if (seg.length < 2) return null;
+  return { to: '/' + seg[0], label: SECTION[seg[0]] || 'Πίσω' };
+}
+
 function Shell({ children }) {
   const nav = useNavigate();
+  const loc = useLocation();
+  const [open, setOpen] = useState(() => localStorage.getItem('sidebar') !== 'closed');
+  const toggle = () => setOpen((o) => { localStorage.setItem('sidebar', o ? 'closed' : 'open'); return !o; });
+  const parent = parentOf(loc.pathname);
   return (
-    <div className="shell">
+    <div className={`shell${open ? '' : ' nav-closed'}`}>
       <aside>
         <div className="brand">UsedParts</div>
         <NavLink to="/vehicles/new" className="btn primary block">+ Νέο όχημα</NavLink>
@@ -48,9 +61,16 @@ function Shell({ children }) {
         <NavLink to="/parts">Ανταλλακτικά</NavLink>
         <NavLink to="/templates">Πρότυπα τίτλων</NavLink>
         <TranslationsLink />
+        <NavLink to="/pricelist">Τιμοκατάλογος aftermarket</NavLink>
         <button className="link logout" onClick={() => { setToken(null); nav('/login'); }}>Αποσύνδεση</button>
       </aside>
-      <main>{children}</main>
+      <main>
+        <div className="topbar">
+          <button className="icon-btn" onClick={toggle} title={open ? 'Κλείσιμο μενού' : 'Άνοιγμα μενού'} aria-label="Μενού">{open ? '⟨' : '☰'}</button>
+          {parent && <button className="btn back-btn" onClick={() => nav(parent.to)}>← {parent.label}</button>}
+        </div>
+        {children}
+      </main>
     </div>
   );
 }
@@ -68,6 +88,7 @@ export default function App() {
       <Route path="/parts/:id" element={<Private><PartEdit /></Private>} />
       <Route path="/templates" element={<Private><Templates /></Private>} />
       <Route path="/translations" element={<Private><Translations /></Private>} />
+      <Route path="/pricelist" element={<Private><PriceList /></Private>} />
       <Route path="*"element={<Navigate to="/vehicles" replace />} />
     </Routes>
   );

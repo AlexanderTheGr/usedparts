@@ -317,6 +317,6 @@ export default {
     const { leaves, byId } = await oeCatalog(vehicle);
     const leaf = leaves.get(categoryId);
     if (!leaf) return [];
-    return leaf.parts.map((id) => byId.get(id)).filter(Boolean).map((p) => ({ code: p.number, brand: 'OE', name: p.name }));
+    return leaf.parts.map((id) => byId.get(id)).filter(Boolean).map((p) => ({ code: p.number, brand: 'OE', name: p.name, price: p.price ?? null }));
   },
 };

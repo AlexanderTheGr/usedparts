@@ -10,6 +10,8 @@ import parts from './routes/parts.js';
 import templates from './routes/templates.js';
 import exportRoutes from './routes/export.js';
 import translations from './routes/translations.js';
+import categoryRules from './routes/categoryRules.js';
+import aftermarket from './routes/aftermarket.js';
 import { ensureDefaults } from './seed.js';
 
 
@@ -37,6 +39,8 @@ app.use('/api/vehicles', requireAuth, vehicles);
 app.use('/api/parts', requireAuth, parts);
 app.use('/api/templates', requireAuth, templates);
 app.use('/api/translations', requireAuth, translations);
+app.use('/api/category-rules', requireAuth, categoryRules);
+app.use('/api/aftermarket', requireAuth, aftermarket);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // React build

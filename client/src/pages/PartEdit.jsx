@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, CONDITION, photoUrl, STATUS, vehicleLabel } from '../api.js';
+import PriceRef from '../components/PriceRef.jsx';
 
 export default function PartEdit() {
   const { id } = useParams();
@@ -89,6 +90,7 @@ export default function PartEdit() {
           <label>Θέση αποθήκης<input value={f.location} onChange={set('location')} /></label>
           <label>Κατάσταση καταχώρησης<select value={f.status} onChange={set('status')}>{Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></label>
         </div>
+        <PriceRef partId={id} codesKey={(p.oemCodes || []).join(',')} onUse={(k, v) => setF({ ...f, [k]: v })} />
         <div className="row" style={{ marginTop: 12 }}>
           <label style={{ flexDirection: 'row', color: 'inherit' }}><input type="checkbox" checked={!!f.channels.cargr} onChange={(e) => setF({ ...f, channels: { ...f.channels, cargr: e.target.checked } })} /> Car.gr</label>
           <label style={{ flexDirection: 'row', color: 'inherit' }}><input type="checkbox" checked={!!f.channels.web} onChange={(e) => setF({ ...f, channels: { ...f.channels, web: e.target.checked } })} /> Web</label>

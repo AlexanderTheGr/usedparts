@@ -176,3 +176,50 @@ table.types td { font-size: 13px; }
 .tr-tab-new { margin-left: 4px; background: #f59e0b; color: #1d2230; border-radius: 8px; padding: 0 5px; font-size: 11px; font-weight: 700; }
 .tr-newrow td { background: #fffaf0; }
 .tr-ai { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff8e6; border: 1px solid #f5d48a; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
+/* μπάρα πάνω: άνοιγμα/κλείσιμο μενού και «Πίσω» */
+aside { transition: margin-left .18s ease; }
+.shell.nav-closed aside { margin-left: -210px; visibility: hidden; }
+.topbar { display: flex; align-items: center; gap: 10px; margin: -8px 0 12px; }
+.icon-btn { border: 1px solid #d5dae3; background: #fff; border-radius: 6px; width: 34px; height: 32px; font-size: 16px; cursor: pointer; color: #333; }
+.icon-btn:hover { background: #f0f2f6; }
+.back-btn { padding: 5px 12px; }
+/* με / χωρίς κινητήρα ανά κατηγορία */
+.eng-chip { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 9px; font-size: 11px; line-height: 17px; border: 1px dashed transparent; cursor: pointer; vertical-align: middle; font-weight: 500; }
+.eng-chip.on { background: #e6f0ff; color: #1f5fbf; }
+.eng-chip.off { background: #f1f1f1; color: #8a8a8a; text-decoration: line-through; }
+.eng-chip.own { border-color: currentColor; }
+.catgroup .item .eng-chip { opacity: .55; }
+.catgroup .item:hover .eng-chip, .catgroup .item .eng-chip.own { opacity: 1; }
+/* κατηγορίες: πλέγμα / λίστα */
+.cats.list { columns: 1; }
+.cats.list .catgroup { margin-bottom: 10px; }
+.seg { display: inline-flex; border: 1px solid #d5dae3; border-radius: 6px; overflow: hidden; }
+.seg button { border: 0; background: #fff; padding: 6px 10px; cursor: pointer; font-size: 13px; color: #444; }
+.seg button + button { border-left: 1px solid #d5dae3; }
+.seg button.on { background: #263043; color: #fff; }
+/* λίστα κατηγοριών σαν φυσαρμόνικα */
+.catgroup.acc.closed { padding-bottom: 6px; margin-bottom: 6px; }
+.catgroup.acc.closed > .head { margin-bottom: 0; }
+.caret { border: 0; background: none; cursor: pointer; font-size: 13px; width: 18px; padding: 0; color: #555; transition: transform .15s; }
+.caret.open { transform: rotate(90deg); }
+/* σελίδα σύνδεσης με φωτογραφία */
+.login-page { min-height: 100vh; display: flex; align-items: center; padding: 24px 6vw;
+  background: linear-gradient(90deg, rgba(10,14,22,.82) 0%, rgba(10,14,22,.45) 45%, rgba(10,14,22,.05) 75%), url('/login-bg.webp') center / cover no-repeat #1d2230; }
+.login-page .login { margin: 0; width: 100%; max-width: 360px; padding: 28px 26px; background: rgba(255,255,255,.96); box-shadow: 0 18px 50px rgba(0,0,0,.35); border-radius: 12px; }
+.login-page .login h1 { margin: 0 0 2px; }
+.login-page .login-sub { margin: 0 0 18px; font-size: 13px; }
+.login-page .login .btn.primary { width: 100%; padding: 10px; }
+@media (max-width: 640px) { .login-page { justify-content: center; background-position: 70% center; } }
+/* τιμές αναφοράς (γνήσιο / aftermarket) */
+.price-ref { margin-top: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: #fafbfc; }
+.pr-head { font-weight: 600; margin-bottom: 8px; font-size: 13px; }
+.pr-boxes { display: flex; gap: 12px; flex-wrap: wrap; }
+.pr-box { flex: 1 1 220px; display: flex; flex-direction: column; gap: 2px; background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; }
+.pr-box b { font-size: 18px; }
+.pr-box.oe b { color: #1f5fbf; }
+.pr-box.am b { color: #b45309; }
+.pr-use { margin-top: 4px; display: flex; gap: 12px; font-size: 12px; }
+.pr-table { margin-top: 6px; }
+.ref-prices { display: flex; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
+.ref-prices .oe { color: #1f5fbf; }
+.ref-prices .am { color: #b45309; }

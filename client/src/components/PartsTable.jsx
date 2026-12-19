@@ -50,7 +50,14 @@ export default function PartsTable({ items, reload, showVehicle = true }) {
               <td><Link to={`/parts/${p._id}`}>{p.title}</Link><div className="muted" style={{ fontSize: 12 }}>{[...(p.categoryPath || []), p.categoryName].join(' › ')}{p.location ? ` · θέση ${p.location}` : ''}</div></td>
               {showVehicle && <td>{p.vehicle && <Link to={`/vehicles/${p.vehicle._id}`}>{vehicleLabel(p.vehicle)}</Link>}</td>}
               <td style={{ fontFamily: 'monospace', fontSize: 12 }}>{p.oemCodes?.join(', ')}</td>
-              <td><input className="price-in" type="number" step="0.01" defaultValue={p.price ?? ''} key={p.price} onBlur={(e) => savePrice(p, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} /></td>
+              <td><input className="price-in" type="number" step="0.01" defaultValue={p.price ?? ''} key={p.price} onBlur={(e) => savePrice(p, e.target.value)} onKeyDown={(e) => e.key === 'Enter' && e.target.blur()} />
+                {(p.ref?.oe || p.ref?.am) && (
+                  <div className="ref-prices" title="Τιμές αναφοράς: γνήσιο (κατάλογος) · aftermarket (τιμοκατάλογος, χωρίς ΦΠΑ)">
+                    {p.ref.oe && <span className="oe">Γν. {p.ref.oe.price.toFixed(2)}</span>}
+                    {p.ref.am && <span className="am">AM {p.ref.am.price.toFixed(2)}</span>}
+                  </div>
+                )}
+              </td>
               <td>
                 <select className={`tag status-select ${p.status}`} value={p.status} onChange={async (e) => { await api(`/parts/${p._id}`, { method: 'PATCH', body: { status: e.target.value } }); reload(); }}>
                   {Object.entries(STATUS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}

@@ -1,4 +1,13 @@
-export function buildContext({ vehicle = {}, part = {} }) {
+// engine: false → τα στοιχεία κινητήρα μένουν κενά (π.χ. καπό: «Volkswagen Golf (2008-2012)» χωρίς κυβικά/καύσιμο)
+const ENGINE_FIELDS = ['engine', 'engineCode', 'fuel', 'kw', 'hp', 'ccm'];
+
+export function buildContext({ vehicle = {}, part = {}, engine = true }) {
+  const ctx = baseContext(vehicle, part);
+  if (!engine) for (const k of ENGINE_FIELDS) ctx[k] = '';
+  return ctx;
+}
+
+function baseContext(vehicle, part) {
   const path = part.categoryPath || [];
   return {
     category: part.categoryName || '',
@@ -28,6 +37,8 @@ export function renderPattern(pattern, ctx) {
   return (pattern || '')
     .replace(/\{(\w+)\}/g, (_, k) => (ctx[k] ?? '').toString())
     .replace(/\(\s*\)|\[\s*\]/g, '')
+    // πρόταση «Ετικέτα: .» που έμεινε χωρίς τιμή (π.χ. «Κωδικός κινητήρα: .»)
+    .replace(/\s*[^.\n:]+:[ \t]*\./g, '')
     .replace(/[ \t]+([,.)\]])/g, '$1')
     .replace(/[ \t]{2,}/g, ' ')
     // διαχωριστικά που έμειναν ορφανά επειδή ένα πεδίο ήταν κενό

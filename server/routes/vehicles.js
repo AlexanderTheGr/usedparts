@@ -11,6 +11,7 @@ import { buildContext, renderPattern } from '../lib/title.js';
 import { ah } from '../lib/async.js';
 import { normalizeVin, validateVin } from '../lib/vin.js';
 import { translationMap, tr, trTree, registerNames } from '../lib/i18n.js';
+import { rulesMap, engineForPart } from '../lib/categoryRules.js';
 
 const r = Router();
 
@@ -300,6 +301,7 @@ r.post('/:id/parts', ah(async (req, res) => {
 
   const tpl = (templateId && (await TitleTemplate.findById(templateId))) || (await TitleTemplate.findOne({ isDefault: true }));
   const pattern = tpl?.pattern || '{category} {make} {model} {year} {engine}';
+  const rules = await rulesMap();
   const p = getProvider();
   const last = await nextSeq('part', categories.length);
   let seq = last - categories.length;
@@ -308,11 +310,17 @@ r.post('/:id/parts', ah(async (req, res) => {
   for (const c of categories) {
     seq += 1;
     let oemCodes = [];
+    let oePrices;
     if (fetchOem) {
-      try { oemCodes = (await p.getOemCodes(v.provider?.vehicleId, c.id, v)).map((o) => o.code); } catch { /* συνεχίζουμε */ }
+      try {
+        const list = await p.getOemCodes(v.provider?.vehicleId, c.id, v);
+        oemCodes = list.map((o) => o.code);
+        const withPrice = list.filter((o) => o.price != null).map((o) => ({ code: o.code, price: o.price }));
+        if (withPrice.length) oePrices = withPrice;
+      } catch { /* συνεχίζουμε */ }
     }
-    const part = { sku: `P${String(seq).padStart(6, '0')}`, categoryId: c.id, categoryName: c.name, categoryPath: c.path || [], oemCodes };
-    const ctx = buildContext({ vehicle: v, part });
+    const part = { sku: `P${String(seq).padStart(6, '0')}`, categoryId: c.id, categoryName: c.name, categoryPath: c.path || [], oemCodes, oePrices };
+    const ctx = buildContext({ vehicle: v, part, engine: engineForPart(rules, v, part) });
     docs.push({
       ...part,
       vehicle: v._id,

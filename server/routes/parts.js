@@ -7,7 +7,9 @@ import Part from '../models/Part.js';
 import Vehicle from '../models/Vehicle.js';
 import TitleTemplate from '../models/TitleTemplate.js';
 import { buildContext, renderPattern } from '../lib/title.js';
+import { rulesMap, engineForPart } from '../lib/categoryRules.js';
 import { ah } from '../lib/async.js';
+import { amLookup, oeLookup, summarize, normOem } from '../lib/priceRef.js';
 
 const r = Router();
 const UPLOAD_DIR = path.resolve(process.env.UPLOAD_DIR || 'uploads');
@@ -45,7 +47,41 @@ r.get('/', ah(async (req, res) => {
     Part.find(filter).populate('vehicle', 'make model variant year yearFrom engine vin').sort({ createdAt: -1 }).skip((page - 1) * lim).limit(lim),
     Part.countDocuments(filter),
   ]);
-  res.json({ items, total, page: Number(page), limit: lim });
+  // τιμές αναφοράς (γνήσιο / aftermarket) για κάθε γραμμή
+  const am = await amLookup(items.flatMap((p) => p.oemCodes || []));
+  // παλιές καταχωρήσεις χωρίς αποθηκευμένη τιμή γνησίου: από τον κατάλογο OE του οχήματος
+  const old = new Map();
+  for (const p of items) if (!p.oePrices?.length && p.oemCodes?.length && p.vehicle) {
+    const vid = String(p.vehicle._id || p.vehicle);
+    if (!old.has(vid)) old.set(vid, []);
+    old.get(vid).push(...p.oemCodes);
+  }
+  const oeByVehicle = new Map(await Promise.all([...old].map(async ([vid, codes]) => [vid, await oeLookup(vid, codes)])));
+  res.json({
+    items: items.map((p) => {
+      const j = p.toJSON();
+      const cat = oeByVehicle.get(String(p.vehicle?._id || p.vehicle));
+      if (cat) j.oePrices = (p.oemCodes || []).map((code) => ({ code, price: cat.get(normOem(code)) })).filter((x) => x.price != null);
+      return { ...j, ref: summarize(j, am) };
+    }),
+    total, page: Number(page), limit: lim,
+  });
+}));
+
+// Τιμές αναφοράς ανά γνήσιο κωδικό: τιμή γνησίου (κατάλογος API) και aftermarket (τιμοκατάλογος)
+r.get('/:id/prices', ah(async (req, res) => {
+  const p = await Part.findById(req.params.id);
+  if (!p) return res.status(404).json({ error: 'Δεν βρέθηκε' });
+  const codes = p.oemCodes || [];
+  const [am, oeCat] = await Promise.all([amLookup(codes), oeLookup(p.vehicle, codes)]);
+  const stored = new Map((p.oePrices || []).map((x) => [normOem(x.code), x.price]));
+  const rows = codes.map((code) => {
+    const k = normOem(code);
+    return { code, oe: stored.get(k) ?? oeCat.get(k) ?? null, am: am.get(k) || [] };
+  });
+  const oe = rows.filter((r) => r.oe != null).sort((a, b) => a.oe - b.oe)[0];
+  const amBest = rows.flatMap((r) => r.am.map((x) => ({ ...x, oem: r.code }))).sort((a, b) => a.price - b.price)[0];
+  res.json({ rows, best: { oe: oe ? { price: oe.oe, code: oe.code } : null, am: amBest || null } });
 }));
 
 // Μαζική ενημέρωση: { ids: [], set: { status, price, channels, ... } }
@@ -80,7 +116,7 @@ r.post('/:id/retitle', ah(async (req, res) => {
   const p = await Part.findById(req.params.id);
   const v = await Vehicle.findById(p.vehicle);
   const tpl = (req.body?.templateId && (await TitleTemplate.findById(req.body.templateId))) || (await TitleTemplate.findOne({ isDefault: true }));
-  const ctx = buildContext({ vehicle: v, part: p });
+  const ctx = buildContext({ vehicle: v, part: p, engine: engineForPart(await rulesMap(), v, p) });
   p.title = renderPattern(tpl?.pattern || '{category} {make} {model} {year} {engine}', ctx);
   if (tpl?.descriptionPattern) p.description = renderPattern(tpl.descriptionPattern, ctx);
   await p.save();
