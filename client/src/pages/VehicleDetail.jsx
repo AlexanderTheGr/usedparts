@@ -115,7 +115,8 @@ export default function VehicleDetail() {
           <div className="grid" style={{ flex: 1 }}>
             <label>Κατάσταση<select value={v.status} onChange={(e) => update({ status: e.target.value })}>{Object.entries(VSTATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
             <label>Έτος<input type="number" defaultValue={v.year || ''} onBlur={(e) => update({ year: e.target.value ? Number(e.target.value) : null })} /></label>
-            <label>Χιλιόμετρα<input type="number" defaultValue={v.mileage || ''} onBlur={(e) => update({ mileage: e.target.value ? Number(e.target.value) : null })} /></label>
+            <label>Χιλιόμετρα παραλαβής<input type="number" defaultValue={v.mileage || ''} onBlur={(e) => update({ mileage: e.target.value ? Number(e.target.value) : null })} /></label>
+            <label>Χιλιόμετρα τελευταίου ΚΤΕΟ<input type="number" defaultValue={v.kteoMileage ?? ''} onBlur={(e) => update({ kteoMileage: e.target.value ? Number(e.target.value) : null })} /></label>
             <label>Χρώμα<input defaultValue={v.color || ''} onBlur={(e) => update({ color: e.target.value })} /></label>
             <label>Πινακίδα<input defaultValue={v.registration || ''} onBlur={(e) => update({ registration: e.target.value })} /></label>
             <label>Κωδ. αποθήκης<input defaultValue={v.stockNo || ''} onBlur={(e) => update({ stockNo: e.target.value })} /></label>

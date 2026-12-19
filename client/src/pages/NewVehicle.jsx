@@ -1,10 +1,14 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { api } from '../api.js';
+import Vin2 from '../components/Vin2.jsx';
+import Vin3 from '../components/Vin3.jsx';
+import SearchHistory, { saveSearch } from '../components/SearchHistory.jsx';
 
 const Extra = ({ f, setF }) => (
   <div className="grid">
-    <label>Χιλιόμετρα<input type="number" value={f.mileage || ''} onChange={(e) => setF({ ...f, mileage: e.target.value })} /></label>
+    <label>Χιλιόμετρα παραλαβής<input type="number" value={f.mileage || ''} onChange={(e) => setF({ ...f, mileage: e.target.value })} /></label>
+    <label>Χιλιόμετρα τελευταίου ΚΤΕΟ<input type="number" value={f.kteoMileage ?? ''} onChange={(e) => setF({ ...f, kteoMileage: e.target.value })} /></label>
     <label>Χρώμα<input value={f.color || ''} onChange={(e) => setF({ ...f, color: e.target.value })} /></label>
     <label>Πινακίδα<input value={f.registration || ''} onChange={(e) => setF({ ...f, registration: e.target.value })} /></label>
     <label>Κωδ. αποθήκης<input value={f.stockNo || ''} onChange={(e) => setF({ ...f, stockNo: e.target.value })} /></label>
@@ -12,9 +16,24 @@ const Extra = ({ f, setF }) => (
   </div>
 );
 
+const fmtDate = (d) => d ? d.split('-').reverse().join('/') : '';
+const PLATE_ROWS = [
+  ['Μάρκα', 'make'], ['Μοντέλο', 'model'], ['Αριθμός πλαισίου (VIN)', 'chassis_number'],
+  ['Κυβικά', (d) => d.engine_cc ? d.engine_cc + ' cc' : ''], ['Φορολογήσιμοι ίπποι', 'taxable_hp'],
+  ['Χρώμα', 'color'], ['Τύπος', 'vehicle_type'], ['Χρήση', 'usage_type'],
+  ['1η άδεια', (d) => fmtDate(d.first_registration_date)], ['1η άδεια εξωτερικού', (d) => fmtDate(d.first_registration_abroad_date)],
+  ['Έκδοση άδειας', (d) => fmtDate(d.license_issued_date)], ['Κατάσταση', 'vehicle_status'], ['Ενεργό', 'is_active'],
+  ['Ασφαλισμένο', 'is_insured'], ['Χιλιόμετρα (τελευταίο ΚΤΕΟ)', (d) => d.odometer_km != null ? d.odometer_km.toLocaleString('el-GR') + ' km' : ''],
+  ['Τελευταίο ΚΤΕΟ', (d) => [fmtDate(d.kteo_inspection_date), d.kteo_inspection_type].filter(Boolean).join(' · ')],
+  ['Επόμενο ΚΤΕΟ', (d) => fmtDate(d.kteo_next_due)],
+];
+
 export default function NewVehicle() {
   const nav = useNavigate();
-  const [tab, setTab] = useState('vin');
+  const [tab, setTab] = useState('plate');
+  // αριθμός κυκλοφορίας → στοιχεία από opencar.data.gov.gr → VIN
+  const [plate, setPlate] = useState('');
+  const [plateData, setPlateData] = useState(null);
   const [err, setErr] = useState('');
   const [extra, setExtra] = useState({});
   // VIN: βήμα 1 = δωρεάν έλεγχος, βήμα 2 = ταυτοποίηση (χρέωση)
@@ -43,12 +62,46 @@ export default function NewVehicle() {
 
   const vinOk = vin.trim().length === 17 && !/[IOQ]/.test(vin);
 
-  const runCheck = async () => {
-    if (!vinOk || busy) return;
+  const runCheck = async (v = vin) => {
+    v = v.trim();
+    if (v.length !== 17 || /[IOQ]/.test(v) || busy) return;
     setErr(''); setCheck(null); setBusy('check');
-    try { setCheck(await api(`/catalog/vin/${vin.trim()}/check`)); } catch (e) { setErr(e.message); }
+    try {
+      const c = await api(`/catalog/vin/${v}/check`);
+      setCheck(c);
+      const ex = c.existing && [c.existing.make, c.existing.model, c.existing.variant].filter(Boolean).join(' ');
+      saveSearch('vin', v, ex ? `στη βάση: ${ex}` : (c.manufacturers || []).join(', ') || (c.valid === false ? 'μη έγκυρο' : ''));
+    } catch (e) { setErr(e.message); }
     setBusy('');
   };
+
+  const runPlate = async (raw = plate) => {
+    const p = raw.replace(/[\s-]/g, '').toUpperCase();
+    if (p.length < 3 || busy) return;
+    setErr(''); setPlateData(null); setBusy('plate');
+    try {
+      const d = await api(`/plates/${encodeURIComponent(p)}`);
+      setPlateData(d);
+      saveSearch('plate', d.plate || p, [d.make, d.model, d.first_registration_date?.slice(0, 4)].filter(Boolean).join(' '));
+    } catch (e) { setErr(e.message); }
+    setBusy('');
+  };
+
+  // το VIN της πινακίδας περνάει στην καρτέλα VIN και γίνεται αμέσως ο δωρεάν έλεγχος
+  const useVin = () => {
+    const d = plateData;
+    const v = String(d.chassis_number || '').toUpperCase().replace(/\s/g, '');
+    setExtra((x) => ({
+      ...x,
+      registration: d.plate || x.registration,
+      color: x.color || d.color || '',
+      kteoMileage: d.odometer_km ?? x.kteoMileage ?? '',
+    }));
+    setVin(v); setCheck(null); setTab('vin');
+    busyFree.current = v;
+  };
+  const busyFree = useRef('');
+  useEffect(() => { if (tab === 'vin' && busyFree.current) { const v = busyFree.current; busyFree.current = ''; runCheck(v); } }, [tab]);
 
   const create = async (body) => {
     setErr(''); setBusy('create');
@@ -71,15 +124,61 @@ export default function NewVehicle() {
   const years = yFrom ? Array.from({ length: Math.max(0, yTo - yFrom + 1) }, (_, i) => yTo - i) : [];
   const mainMakes = (makes || []).filter((m) => m.main);
   const otherMakes = (makes || []).filter((m) => !m.main);
+  // επιλογή οχήματος: καταγραφή μόλις διαλεχτεί έκδοση (ονόματα από τις λίστες που έχουν φορτωθεί)
+  useEffect(() => {
+    if (!sel.type || !type) return;
+    const mk = (makes || []).find((m) => m.id === sel.make)?.name;
+    const label = [mk, model?.name, model?.yearFrom ? `(${model.yearFrom}–${model.yearTo || ''})` : '', type.name, type.kw ? `${type.kw} kW` : ''].filter(Boolean).join(' ');
+    saveSearch('manual', JSON.stringify({ make: sel.make, group: sel.group, model: sel.model, type: sel.type }), label);
+  }, [sel.type, type?.id]);
+  const pickManual = (h) => {
+    try { const q = JSON.parse(h.query); setSel({ make: q.make || '', group: q.group || '', model: q.model || '', type: q.type || '', year: '' }); } catch {}
+  };
   const wait = (lvl) => loadingLvl === lvl ? 'Φόρτωση…' : '—';
 
   return (
     <>
       <h1>Νέο όχημα</h1>
       <div className="tabs">
+        <button className={tab === 'plate' ? 'on' : ''} onClick={() => setTab('plate')}>Με αριθμό κυκλοφορίας</button>
         <button className={tab === 'vin' ? 'on' : ''} onClick={() => setTab('vin')}>Με αριθμό πλαισίου (VIN)</button>
+        <button className={tab === 'vin2' ? 'on' : ''} onClick={() => setTab('vin2')}>VIN2</button>
+        <button className={tab === 'vin3' ? 'on' : ''} onClick={() => setTab('vin3')}>VIN3</button>
         <button className={tab === 'manual' ? 'on' : ''} onClick={() => setTab('manual')}>Επιλογή οχήματος</button>
       </div>
+
+      {tab === 'plate' && (
+        <div className="card">
+          <div className="row">
+            <input style={{ width: 200, fontFamily: 'monospace', fontSize: 18, textTransform: 'uppercase', letterSpacing: 1 }} maxLength={12} placeholder="π.χ. ΙΚΧ1234" value={plate} autoFocus
+              onChange={(e) => { setPlate(e.target.value.toUpperCase()); setPlateData(null); }} onKeyDown={(e) => e.key === 'Enter' && runPlate()} />
+            <button className="btn" onClick={() => runPlate()} disabled={plate.replace(/[\s-]/g, '').length < 3 || !!busy}>{busy === 'plate' ? 'Αναζήτηση…' : 'Αναζήτηση'}</button>
+            <span className="muted">Στοιχεία από το μητρώο οχημάτων (opencar.data.gov.gr), χωρίς χρέωση.</span>
+          </div>
+          <SearchHistory kind="plate" onPick={(h) => { setPlate(h.query); runPlate(h.query); }} />
+          {plateData && (
+            <div className="plate-data">
+              {plateData.sample && <p className="notice">Δοκιμαστικά δεδομένα (πινακίδα δείγματος).</p>}
+              {plateData.stale && <p className="notice">Το μητρώο δεν απαντά· αποθηκευμένα στοιχεία{plateData.stale !== true ? ` της ${fmtDate(plateData.stale)}` : ''}, ίσως όχι ενημερωμένα.</p>}
+              <table className="kv">
+                <tbody>
+                  <tr><th>Πινακίδα</th><td><b>{plateData.plate}</b></td></tr>
+                  {PLATE_ROWS.map(([label, k]) => {
+                    const val = typeof k === 'function' ? k(plateData) : plateData[k];
+                    return val || val === 0 ? <tr key={label}><th>{label}</th><td className={k === 'chassis_number' ? 'mono' : ''}>{val}</td></tr> : null;
+                  })}
+                </tbody>
+              </table>
+              <div className="row" style={{ marginTop: 12 }}>
+                {plateData.chassis_number
+                  ? <><button className="btn primary" onClick={useVin}>Συνέχεια με το VIN →</button>
+                      <span className="muted">Περνάει το VIN στην καρτέλα «Αριθμός πλαισίου» και κάνει τον δωρεάν έλεγχο.</span></>
+                  : <span className="error">Το μητρώο δεν έδωσε αριθμό πλαισίου. Συνέχισε με «Επιλογή οχήματος».</span>}
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {tab === 'vin' && (
         <div className="card">
@@ -90,10 +189,11 @@ export default function NewVehicle() {
           <div className="row">
             <input style={{ width: 280, fontFamily: 'monospace', fontSize: 16, textTransform: 'uppercase' }} maxLength={17} placeholder="π.χ. WVWZZZAUZFW123456" value={vin}
               onChange={(e) => { setVin(e.target.value.toUpperCase().replace(/\s/g, '')); setCheck(null); }} onKeyDown={(e) => e.key === 'Enter' && runCheck()} />
-            <button className="btn" onClick={runCheck} disabled={!vinOk || !!busy}>{busy === 'check' ? 'Έλεγχος…' : 'Έλεγχος VIN'}</button>
+            <button className="btn" onClick={() => runCheck()} disabled={!vinOk || !!busy}>{busy === 'check' ? 'Έλεγχος…' : 'Έλεγχος VIN'}</button>
             <span className="muted">{vin.length}/17</span>
             {/[IOQ]/.test(vin) && <span className="error">Το VIN δεν περιέχει I, O ή Q</span>}
           </div>
+          <SearchHistory kind="vin" onPick={(h) => { setVin(h.query); setCheck(null); runCheck(h.query); }} />
 
           {check && (
             <div className={`vincheck ${check.existing ? 'warn' : check.possible === 'NOT_POSSIBLE' || !check.valid ? 'bad' : check.possible === 'PARTIALLY' ? 'warn' : 'ok'}`}>
@@ -130,8 +230,13 @@ export default function NewVehicle() {
         </div>
       )}
 
+      {tab === 'vin2' && <Vin2 initialVin={vin || String(plateData?.chassis_number || '').toUpperCase()} makeHint={plateData?.make || ''} />}
+
+      {tab === 'vin3' && <Vin3 initialVin={vin || String(plateData?.chassis_number || '').toUpperCase()} />}
+
       {tab === 'manual' && (
         <div className="card">
+          <SearchHistory kind="manual" labelOnly onPick={pickManual} />
           <div className="grid">
             <label>Μάρκα
               <select value={sel.make} onChange={(e) => setSel({ make: e.target.value, group: '', model: '', type: '', year: '' })}>

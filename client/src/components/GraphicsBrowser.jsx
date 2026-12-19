@@ -5,7 +5,10 @@ const eur = (n) => (n == null ? '—' : `${n.toFixed(2)} €`);
 
 // Αναζήτηση μέσω σχεδιαγράμματος (CarKit24, με VIN). Τίποτα δεν αποθηκεύεται στη βάση.
 // Αριστερά οι ομάδες σχεδίων, στη μέση το SVG: κλικ σε εξάρτημα → οι κωδικοί OE του (DVN).
-export default function GraphicsBrowser({ vehicleId, initialGroup }) {
+// groupsUrl / groupUrl: άλλη πηγή (π.χ. VIN2 χωρίς όχημα). onLoad: όλη η απάντηση των ομάδων.
+export default function GraphicsBrowser({ vehicleId, initialGroup, groupsUrl, groupUrl, onLoad }) {
+  const gUrl = groupsUrl || `/vehicles/${vehicleId}/graphics`;
+  const oneUrl = (id) => (groupUrl ? groupUrl(id) : `/vehicles/${vehicleId}/graphics/${id}`);
   const [groups, setGroups] = useState(null);
   const [err, setErr] = useState('');
   const [q, setQ] = useState('');
@@ -20,19 +23,20 @@ export default function GraphicsBrowser({ vehicleId, initialGroup }) {
   const groupName = useRef('');
 
   useEffect(() => {
-    api(`/vehicles/${vehicleId}/graphics`).then((d) => setGroups(d.groups)).catch((e) => setErr(e.message));
-  }, [vehicleId]);
+    setGroups(null); setErr('');
+    api(gUrl).then((d) => { setGroups(d.groups); onLoad?.(d); }).catch((e) => setErr(e.message));
+  }, [gUrl]);
 
   useEffect(() => {
     if (!gid) return;
     let off = false;
     setG(null); setGErr(''); setDvns([]); setLabel(''); setBusy(true);
-    api(`/vehicles/${vehicleId}/graphics/${gid}`)
+    api(oneUrl(gid))
       .then((d) => { if (!off) setG(d); })
       .catch((e) => { if (!off) setGErr(e.message); })
       .finally(() => { if (!off) setBusy(false); });
     return () => { off = true; };
-  }, [vehicleId, gid]);
+  }, [gUrl, gid]);
 
   // κλικ σε hotspot του SVG (delegation)
   useEffect(() => {
@@ -47,7 +51,7 @@ export default function GraphicsBrowser({ vehicleId, initialGroup }) {
       setDvns(list);
       setLabel(name);
       // καταγραφή του εξαρτήματος που άνοιξε ο χρήστης
-      if (list.length) {
+      if (list.length && vehicleId) {
         api(`/vehicles/${vehicleId}/searches`, {
           method: 'POST',
           body: { kind: 'graphic', ref: list.join(','), name, group: gidRef.current, groupName: groupName.current },

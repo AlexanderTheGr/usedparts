@@ -87,6 +87,16 @@ async function rawText(path) {
 
 // Καθαρισμός SVG πριν μπει στη σελίδα: χωρίς script, handlers, javascript: links, εξωτερικές αναφορές.
 // Κάθε hotspot <a> παίρνει data-dvns="75630,75631" για το κλικ.
+/**
+ * VIN2: εκδόσεις (KType) που ταιριάζουν σε ένα VIN, χωρίς πλήρη ταυτοποίηση οχήματος.
+ * Η CarKit24 δεν επιστρέφει εδώ το μοντέλο (mainType). Αποθήκευση 30 ημέρες, για να μην ξαναζητηθεί το ίδιο VIN.
+ */
+export async function subTypesByVin(vin) {
+  checkId(vin, 'VIN');
+  const r = await ckGet(`/external/search/vehicle-sub-types?vin=${vin}`, 30 * DAY);
+  return (r?.subTypes || []).map(mapSubType);
+}
+
 export function cleanSvg(svg = '') {
   let s = String(svg)
     .replace(/<\?xml[\s\S]*?\?>/gi, '')

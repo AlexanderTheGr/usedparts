@@ -223,3 +223,28 @@ aside { transition: margin-left .18s ease; }
 .ref-prices { display: flex; gap: 8px; font-size: 11px; color: var(--muted); margin-top: 2px; white-space: nowrap; }
 .ref-prices .oe { color: #1f5fbf; }
 .ref-prices .am { color: #b45309; }
+
+/* πινακίδα → στοιχεία μητρώου */
+.plate-data { margin-top: 14px; }
+.kv { border-collapse: collapse; min-width: 420px; }
+.kv th { text-align: left; font-weight: 400; color: var(--muted); padding: 5px 16px 5px 0; white-space: nowrap; vertical-align: top; }
+.kv td { padding: 5px 0; }
+.kv tr + tr th, .kv tr + tr td { border-top: 1px solid var(--line); }
+.mono { font-family: monospace; font-size: 15px; letter-spacing: .5px; }
+
+/* VIN3 (TecAlliance) */
+.vin3-vehicle { margin-top: 16px; }
+.vin3-vehicle h3 { margin: 0 0 8px; }
+.vin3-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 14px; }
+.vin3-grid section { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.vin3-grid h4 { margin: 0 0 6px; font-size: 14px; }
+.vin3-grid .kv { min-width: 0; width: 100%; }
+.vin3-raw { max-height: 400px; overflow: auto; background: #f6f8fa; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12px; }
+
+/* ιστορικό αναζητήσεων */
+.history { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 10px; }
+.hist-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 420px; padding: 4px 6px 4px 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hist-chip:hover { border-color: var(--primary); background: #f3f7ff; }
+.hist-chip .muted { overflow: hidden; text-overflow: ellipsis; }
+.hist-x { margin-left: 6px; padding: 0 5px; border-radius: 50%; color: var(--muted); }
+.hist-x:hover { background: #fde2e2; color: #b42318; }

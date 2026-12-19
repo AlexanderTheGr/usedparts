@@ -12,6 +12,8 @@ import exportRoutes from './routes/export.js';
 import translations from './routes/translations.js';
 import categoryRules from './routes/categoryRules.js';
 import aftermarket from './routes/aftermarket.js';
+import plates from './routes/plates.js';
+import searchHistory from './routes/searchHistory.js';
 import { ensureDefaults } from './seed.js';
 
 
@@ -41,6 +43,8 @@ app.use('/api/templates', requireAuth, templates);
 app.use('/api/translations', requireAuth, translations);
 app.use('/api/category-rules', requireAuth, categoryRules);
 app.use('/api/aftermarket', requireAuth, aftermarket);
+app.use('/api/plates', requireAuth, plates);
+app.use('/api/search-history', requireAuth, searchHistory);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // React build

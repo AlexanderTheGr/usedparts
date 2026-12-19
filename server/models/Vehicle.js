@@ -36,7 +36,8 @@ const VehicleSchema = new mongoose.Schema(
     manufacturerEquipment: { type: [String], default: undefined },
     // στοιχεία του συγκεκριμένου φυσικού οχήματος
     color: String,
-    mileage: Number,
+    mileage: Number,          // χιλιόμετρα κατά την παραλαβή
+    kteoMileage: Number,      // χιλιόμετρα τελευταίου ΚΤΕΟ (μητρώο οχημάτων)
     registration: String,
     stockNo: String,
     notes: String,

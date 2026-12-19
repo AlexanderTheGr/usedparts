@@ -15,7 +15,7 @@ import { rulesMap, engineForPart } from '../lib/categoryRules.js';
 
 const r = Router();
 
-const EDITABLE = ['vin', 'color', 'mileage', 'registration', 'stockNo', 'notes', 'status', 'year', 'make', 'model', 'variant', 'engine', 'engineCode', 'fuel', 'kw', 'hp', 'ccm', 'bodyType'];
+const EDITABLE = ['vin', 'color', 'mileage', 'kteoMileage', 'registration', 'stockNo', 'notes', 'status', 'year', 'make', 'model', 'variant', 'engine', 'engineCode', 'fuel', 'kw', 'hp', 'ccm', 'bodyType'];
 const pick = (o, keys) => Object.fromEntries(keys.filter((k) => o[k] !== undefined).map((k) => [k, o[k]]));
 
 r.get('/', ah(async (req, res) => {
