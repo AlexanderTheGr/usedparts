@@ -10,7 +10,7 @@ import { modelTree } from '../lib/modelTree.js';
 import { buildContext, renderPattern } from '../lib/title.js';
 import { ah } from '../lib/async.js';
 import { normalizeVin, validateVin } from '../lib/vin.js';
-import { translationMap, tr, trTree } from '../lib/i18n.js';
+import { translationMap, tr, trTree, registerNames } from '../lib/i18n.js';
 
 const r = Router();
 
@@ -73,10 +73,29 @@ r.post('/', ah(async (req, res) => {
 }));
 
 r.get('/:id', ah(async (req, res) => {
-  const v = await Vehicle.findById(req.params.id).select('-categories -provider.raw');
-  if (!v) return res.status(404).json({ error: 'Δεν βρέθηκε' });
-  res.json(v);
+  const doc = await Vehicle.findById(req.params.id).select('-categories -provider.raw');
+  if (!doc) return res.status(404).json({ error: 'Δεν βρέθηκε' });
+  res.json(await withEquipmentEl(doc.toJSON()));
 }));
+
+// Εξοπλισμός στα ελληνικά (εγκεκριμένες μεταφράσεις, kind: equipment). Τα νέα κείμενα μπαίνουν «προς μετάφραση».
+async function withEquipmentEl(v) {
+  const eq = v.equipment || [];
+  if (!eq.length && !v.colors?.length && !v.manufacturerEquipment?.length) return v;
+  registerNames('equipment', [
+    ...eq.flatMap((e) => [e.name, e.category]),
+    ...(v.colors || []).map((c) => c.name),
+    ...(v.manufacturerEquipment || []),
+  ]);
+  const map = await translationMap(['equipment']);
+  const t = (s) => tr(map, s);
+  return {
+    ...v,
+    equipment: eq.map((e) => { const n = t(e.name); const c = t(e.category); return { ...e, name: n.name, nameOrig: n.nameOrig, missing: n.missing, category: c.name, categoryOrig: c.nameOrig }; }),
+    colors: (v.colors || []).map((c) => { const n = t(c.name); return { ...c, name: n.name, nameOrig: n.nameOrig }; }),
+    manufacturerEquipment: (v.manufacturerEquipment || []).map((x) => t(x).name),
+  };
+}
 
 r.patch('/:id', ah(async (req, res) => {
   const set = pick(req.body, EDITABLE);
@@ -145,7 +164,8 @@ r.get('/:id/catalog/:kind', ah(async (req, res) => {
   if (cat.nodes) {
     // ελληνικά ονόματα από τις μεταφράσεις (το γερμανικό μένει στο nameOrig)
     const map = await translationMap();
-    const { nodes, stats } = trTree(map, cat.nodes);
+    const { nodes, stats, names } = trTree(map, cat.nodes);
+    registerNames('article', [...names, ...(cat.parts || []).flatMap((p) => [p.name, ...(p.ga || []).map((g) => g.name), ...(p.td || []).map((t) => t.name)])]);
     cat.nodes = nodes;
     cat.translation = { total: stats.total, translated: stats.translated };
     if (cat.parts) {
@@ -216,11 +236,23 @@ r.post('/:id/searches', ah(async (req, res) => {
 }));
 r.get('/:id/graphics', ah(async (req, res) => {
   const { vin, mainTypeId } = await graphicsVehicle(req.params.id);
-  res.json({ groups: await graphicGroups(vin, mainTypeId) });
+  // ελληνικά ονόματα σχεδίων (εγκεκριμένες μεταφράσεις), ταξινόμηση με το όνομα που φαίνεται
+  const map = await translationMap();
+  const raw = await graphicGroups(vin, mainTypeId);
+  registerNames('group', raw.map((g) => g.name));
+  const groups = raw.map((g) => ({ ...g, ...tr(map, g.name) }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'el', { numeric: true }));
+  res.json({ groups });
 }));
 r.get('/:id/graphics/:groupId', ah(async (req, res) => {
   const { vin } = await graphicsVehicle(req.params.id);
-  res.json(await graphic(vin, req.params.groupId));
+  const g = await graphic(vin, req.params.groupId);
+  registerNames('article', (g.parts || []).flatMap((p) => [p.name, p.genericName]));
+  const map = await translationMap();
+  res.json({
+    ...g,
+    parts: (g.parts || []).map((p) => ({ ...p, ...tr(map, p.name), genericName: p.genericName ? tr(map, p.genericName).name : p.genericName })),
+  });
 }));
 
 // Δέντρο κατηγοριών (cache στο όχημα). ?refresh=1 για νέα ανάκτηση.
@@ -235,7 +267,8 @@ r.get('/:id/categories', ah(async (req, res) => {
   // σημείωσε ποιες κατηγορίες έχουν ήδη καταχώρηση
   const existing = await Part.distinct('categoryId', { vehicle: v._id });
   // ελληνικά ονόματα από τις μεταφράσεις· stats/missing για να φαίνονται οι ελλείψεις
-  const { nodes, stats } = trTree(await translationMap(), v.categories);
+  const { nodes, stats, names } = trTree(await translationMap(), v.categories);
+  registerNames('article', names);
   res.json({ categories: nodes, existing, fetchedAt: v.categoriesFetchedAt, translation: stats });
 }));
 

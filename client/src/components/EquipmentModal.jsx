@@ -9,7 +9,7 @@ export default function EquipmentModal({ vehicle, onClose }) {
   const groups = useMemo(() => {
     const m = new Map();
     for (const e of vehicle.equipment || []) {
-      if (f && !`${e.name} ${e.category}`.toLowerCase().includes(f)) continue;
+      if (f && !`${e.name} ${e.category} ${e.nameOrig || ''} ${e.categoryOrig || ''}`.toLowerCase().includes(f)) continue;
       if (!m.has(e.category)) m.set(e.category, []);
       m.get(e.category).push(e);
     }
@@ -27,7 +27,7 @@ export default function EquipmentModal({ vehicle, onClose }) {
       {vehicle.colors?.length > 0 && !f && (
         <div className="eq-colors">
           {vehicle.colors.map((c, i) => (
-            <div key={i}><span className="muted">{c.name}:</span> {c.value} {c.code && <span className="tag">{c.code}</span>}</div>
+            <div key={i}><span className="muted" title={c.nameOrig ? `DE: ${c.nameOrig}` : undefined}>{c.name}:</span> {c.value} {c.code && <span className="tag">{c.code}</span>}</div>
           ))}
         </div>
       )}
@@ -35,10 +35,10 @@ export default function EquipmentModal({ vehicle, onClose }) {
       <div className="eq-grid">
         {groups.map(([cat, items]) => (
           <div key={cat} className="eq-group">
-            <h3>{cat} <span className="muted">({items.length})</span></h3>
+            <h3 title={items[0]?.categoryOrig ? `DE: ${items[0].categoryOrig}` : undefined}>{cat} <span className="muted">({items.length})</span></h3>
             <ul>
               {items.map((e, i) => (
-                <li key={i}>{e.name} {e.type !== 'STANDARD' && <span className={`tag eq-${e.type}`}>{TYPE[e.type] || e.type}</span>}</li>
+                <li key={i} title={e.nameOrig ? `DE: ${e.nameOrig}` : undefined}>{e.name} {e.missing && <span className="tag de">DE</span>} {e.type !== 'STANDARD' && <span className={`tag eq-${e.type}`}>{TYPE[e.type] || e.type}</span>}</li>
               ))}
             </ul>
           </div>
@@ -52,7 +52,7 @@ export default function EquipmentModal({ vehicle, onClose }) {
         </>
       )}
       {!groups.length && !manuf.length && <div className="muted">Δεν βρέθηκε εξοπλισμός.</div>}
-      <p className="muted" style={{ marginTop: 14, fontSize: 12 }}>Οι ονομασίες είναι όπως τις δίνει ο πάροχος (γερμανικά).</p>
+      <p className="muted" style={{ marginTop: 14, fontSize: 12 }}>Στα ελληνικά εμφανίζονται όσες μεταφράσεις έχουν εγκριθεί (Μεταφράσεις → Εξοπλισμός)· οι υπόλοιπες μένουν στα γερμανικά με σήμα DE.</p>
     </Modal>
   );
 }

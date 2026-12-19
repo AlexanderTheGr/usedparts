@@ -5,9 +5,11 @@ const KINDS = [
   { key: 'term', label: 'Γλωσσάρι' },
   { key: 'article', label: 'Ονόματα ειδών' },
   { key: 'group', label: 'Ομάδες / σχέδια' },
+  { key: 'equipment', label: 'Εξοπλισμός' },
 ];
 const STATUSES = [
   { key: 'all', label: 'Όλες' },
+  { key: 'new', label: 'Νέες (χωρίς μετάφραση)' },
   { key: 'pending', label: 'Προς έλεγχο' },
   { key: 'reviewed', label: 'Ελεγμένες' },
   { key: 'manual', label: 'Διορθωμένες' },
@@ -38,7 +40,7 @@ function Row({ t, onSaved }) {
   const options = [t.aiEl, ...(t.alt || [])].filter((s, i, a) => s && a.indexOf(s) === i);
 
   return (
-    <tr className={t.reviewed ? 'tr-ok' : ''}>
+    <tr className={t.reviewed ? 'tr-ok' : !t.el ? 'tr-newrow' : ''}>
       <td>
         <div className="tr-de">{t.de} <Copy text={t.de} /></div>
         {t.example && t.example !== t.de && <div className="muted tr-ex">π.χ. {t.example}</div>}
@@ -68,7 +70,9 @@ function Row({ t, onSaved }) {
           ? <button className="btn primary" disabled={busy || !val.trim()} onClick={() => save(val.trim())}>Αποθήκευση</button>
           : t.reviewed
             ? <button className="btn" disabled={busy} onClick={() => save(t.el, false)} title="Επαναφορά σε «προς έλεγχο»">✓ Ελεγμένη</button>
-            : <button className="btn primary" disabled={busy} onClick={() => save(t.el)}>Έγκριση</button>}
+            : !t.el
+              ? <span className="muted small">νέα — γράψε μετάφραση<br />ή «Μετάφραση με AI»</span>
+              : <button className="btn primary" disabled={busy} onClick={() => save(t.el)}>Έγκριση</button>}
       </td>
     </tr>
   );
@@ -83,12 +87,13 @@ export default function Translations() {
   const [loading, setLoading] = useState(false);
   const [bulk, setBulk] = useState(null); // { ids, approved } τελευταίας μαζικής έγκρισης, για αναίρεση
   const [bulkBusy, setBulkBusy] = useState(false);
+  const [job, setJob] = useState(null);
   const top = useRef(null);
 
   const load = () => {
     setLoading(true);
     const p = new URLSearchParams({ kind, status, q, page, limit: 50 });
-    api(`/translations?${p}`).then(setData).finally(() => setLoading(false));
+    api(`/translations?${p}`).then((d) => { setData(d); setJob(d.job); }).finally(() => setLoading(false));
   };
   useEffect(() => { const t = setTimeout(load, q ? 250 : 0); return () => clearTimeout(t); }, [kind, status, q, page]);
   useEffect(() => { setPage(1); }, [kind, status, q]);
@@ -120,8 +125,26 @@ export default function Translations() {
     setBulkBusy(false);
   };
 
+  // Μετάφραση με AI των νέων λέξεων του είδους· ανανέωση κατάστασης όσο τρέχει
+  useEffect(() => {
+    if (!job?.running) return undefined;
+    const t = setInterval(() => api('/translations/ai-translate').then((r) => {
+      setJob(r.job);
+      if (!r.job?.running) load();
+    }), 3000);
+    return () => clearInterval(t);
+  }, [job?.running]);
+  const aiTranslate = async () => {
+    const n = data.kinds[kind]?.untranslated || 0;
+    const label = KINDS.find((x) => x.key === kind)?.label;
+    const est = Math.max(0.05, n * 0.001).toFixed(2);
+    if (!n || !confirm('Μετάφραση με AI ' + n + ' νέων λέξεων («' + label + '»);\n\nΚόστος περίπου $' + est + ' (Claude API). Οι μεταφράσεις μπαίνουν «προς έλεγχο» και θέλουν έγκριση.')) return;
+    try { setJob((await api('/translations/ai-translate', { method: 'POST', body: { kind } })).job); } catch (e) { alert(e.message); }
+  };
+  const money = (x) => '$' + Number(x || 0).toFixed(2);
+
   const pages = Math.max(1, Math.ceil(data.total / data.limit));
-  const k = data.kinds[kind] || { total: 0, reviewed: 0 };
+  const k = data.kinds[kind] || { total: 0, reviewed: 0, untranslated: 0 };
   const go = (n) => { setPage(n); top.current?.scrollIntoView({ behavior: 'smooth' }); };
 
   return (
@@ -132,6 +155,7 @@ export default function Translations() {
         {KINDS.map((x) => (
           <button key={x.key} className={kind === x.key ? 'on' : ''} onClick={() => setKind(x.key)}>
             {x.label}<span className="cnt">{data.kinds[x.key]?.total || 0}</span>
+            {data.kinds[x.key]?.untranslated > 0 && <span className="tr-tab-new" title="Νέες χωρίς μετάφραση">{data.kinds[x.key].untranslated} νέες</span>}
           </button>
         ))}
       </div>
@@ -146,6 +170,21 @@ export default function Translations() {
           ✓ Έγκριση όλων{data.approvable ? ` (${data.approvable})` : ''}
         </button>
       </div>
+      {(k.untranslated > 0 || (job && job.kind === kind)) && (data.aiKinds || []).includes(kind) && (
+        <div className="tr-ai">
+          {job?.running && job.kind === kind
+            ? <span>Μετάφραση με AI… <b>{job.done}</b> / {job.total} · κόστος ≈ {money(job.cost)}</span>
+            : <>
+                {k.untranslated > 0 && <span><b>{k.untranslated}</b> νέες λέξεις χωρίς μετάφραση.</span>}
+                {job && job.kind === kind && !job.running && (job.error
+                  ? <span className="error">Σφάλμα: {job.error}</span>
+                  : <span className="muted">Τελευταία μετάφραση: {job.done} λέξεις · {money(job.cost)}</span>)}
+                {k.untranslated > 0 && <button className="btn primary" disabled={job?.running} onClick={aiTranslate}>Μετάφραση με AI</button>}
+                {k.untranslated > 0 && status !== 'new' && <button className="link" onClick={() => setStatus('new')}>Προβολή νέων</button>}
+              </>}
+          {job?.running && job.kind !== kind && <span className="muted">Τρέχει μετάφραση σε άλλη καρτέλα…</span>}
+        </div>
+      )}
       {bulk && (
         <div className="notice row">
           Εγκρίθηκαν {bulk.approved} μεταφράσεις.

@@ -4,10 +4,12 @@
 //              και τα γράφει στη συλλογή «translations» της βάσης usedparts (source: ai, reviewed: false)
 //   catalog  : μεταφράζει τα ονόματα που εμφανίζονται στις κατηγορίες των οχημάτων της βάσης
 //              (δέντρο OE, TecDoc, κατηγορίες οχήματος) και δεν έχουν ακόμα μετάφραση — ίδια έξοδος με pilot
-//   --dry    : (με catalog) μόνο μετράει τι λείπει, χωρίς κλήση API
+//   graphics : μεταφράζει τα ονόματα των σχεδίων CarKit24 των οχημάτων της βάσης (kind: group)
+//   --dry    : (με catalog/graphics) μόνο μετράει τι λείπει, χωρίς κλήση API
 // Χρήση: node server/scripts/translate/translate.js glossary [όροι=500]
 //        node server/scripts/translate/translate.js pilot [ονόματα=200]
 //        node server/scripts/translate/translate.js catalog [μέγιστο=2000] [--dry]
+//        node server/scripts/translate/translate.js graphics [μέγιστο=2000] [--dry]
 // Το κλειδί διαβάζεται από το .env (ANTHROPIC_API_KEY) και δεν τυπώνεται πουθενά.
 import '../../env.js';
 import fs from 'node:fs';
@@ -23,8 +25,10 @@ const BATCH = 100;
 const args = process.argv.slice(2);
 const DRY = args.includes('--dry');
 const [mode, nArg] = args.filter((a) => a !== '--dry');
-if (!['glossary', 'pilot', 'catalog'].includes(mode)) {
-  console.error('Χρήση: translate.js glossary|pilot|catalog [πλήθος] [--dry]');
+// graphics → ονόματα σχεδίων (Ομάδες / σχέδια), τα υπόλοιπα → ονόματα ειδών
+const KIND = mode === 'graphics' ? 'group' : 'article';
+if (!['glossary', 'pilot', 'catalog', 'graphics'].includes(mode)) {
+  console.error('Χρήση: translate.js glossary|pilot|catalog|graphics [πλήθος] [--dry]');
   process.exit(1);
 }
 if (!process.env.ANTHROPIC_API_KEY && !DRY) {
@@ -143,21 +147,44 @@ async function catalogNames(limit) {
   for (const v of await db.collection('vehicles').find({ categories: { $exists: true } }, { projection: { categories: 1 } }).toArray()) {
     for (const n of v.categories || []) { add(n.name); for (const ch of n.children || []) add(ch.name); }
   }
-  const done = new Set((await db.collection('translations').find({ kind: 'article', de: { $in: [...seen.keys()] }, el: { $ne: '' } }, { projection: { _id: 0, de: 1 } }).toArray()).map((t) => t.de));
+  return missingOf(seen, limit);
+}
+
+async function missingOf(seen, limit) {
+  const db = mongoose.connection.db;
+  const done = new Set((await db.collection('translations').find({ kind: KIND, de: { $in: [...seen.keys()] }, el: { $ne: '' } }, { projection: { _id: 0, de: 1 } }).toArray()).map((t) => t.de));
   const missing = [...seen].filter(([de]) => !done.has(de)).sort((a, b) => b[1] - a[1]).map(([de, weight]) => ({ de, weight }));
-  console.log(`Ονόματα στις κατηγορίες οχημάτων: ${seen.size} · με μετάφραση: ${done.size} · λείπουν: ${missing.length}`);
+  console.log(`Ονόματα (${KIND === 'group' ? 'σχέδια' : 'κατηγορίες'}) οχημάτων: ${seen.size} · με μετάφραση: ${done.size} · λείπουν: ${missing.length}`);
   return missing.slice(0, limit);
 }
 
+// Ονόματα σχεδίων CarKit24 για κάθε όχημα με γνωστό μοντέλο (λίστα ομάδων· τα ίδια τα σχέδια δεν ανοίγονται).
+async function graphicsNames(limit) {
+  const { graphicGroups, carkit24Configured } = await import('../../providers/carkit24.js');
+  if (!carkit24Configured()) throw new Error('Η CarKit24 δεν είναι ρυθμισμένη (.env)');
+  const seen = new Map();
+  const vehicles = await mongoose.connection.db.collection('vehicles').find({}, { projection: { vin: 1, source: 1, make: 1, model: 1, 'provider.raw.mainType.identifier': 1, 'provider.raw.selection.mainTypeId': 1 } }).toArray();
+  for (const v of vehicles) {
+    const mainTypeId = v.provider?.raw?.mainType?.identifier || v.provider?.raw?.selection?.mainTypeId;
+    if (!mainTypeId) continue;
+    try {
+      const groups = await graphicGroups(v.source === 'vin' ? v.vin : null, mainTypeId);
+      console.log(`  ${v.make} ${v.model}: ${groups.length} σχέδια`);
+      for (const g of groups) { const n = String(g.name || '').trim(); if (n && !GREEK.test(n)) seen.set(n, (seen.get(n) || 0) + 1); }
+    } catch (e) { console.log(`  ${v.make} ${v.model}: σφάλμα ${e.message}`); }
+  }
+  return missingOf(seen, limit);
+}
+
 async function pilot() {
-  const limit = Number(nArg) || (mode === 'catalog' ? 2000 : 200);
+  const limit = Number(nArg) || (mode === 'pilot' ? 200 : 2000);
   // γλωσσάρι από τη βάση: περιλαμβάνει τις διορθώσεις του χρήστη από τη σελίδα «Μεταφράσεις»
   await mongoose.connect(process.env.MONGODB_URI);
   const gl = await mongoose.connection.db.collection('translations')
     .find({ kind: 'term', el: { $ne: '' } }, { projection: { _id: 0, de: 1, el: 1 } }).sort({ count: -1 }).toArray();
   if (!gl.length) throw new Error('Δεν υπάρχει γλωσσάρι στη βάση — τρέξτε πρώτα glossary και import.');
-  const names = mode === 'catalog'
-    ? await catalogNames(limit)
+  const names = mode === 'catalog' ? await catalogNames(limit)
+    : mode === 'graphics' ? await graphicsNames(limit)
     : JSON.parse(fs.readFileSync(`${OUT}/top-names.json`, 'utf8')).slice(0, limit);
   if (DRY || !names.length) {
     if (DRY) console.log('Παράδειγμα:', names.slice(0, 15).map((n) => n.de).join(' | '));
@@ -205,7 +232,7 @@ ${glossaryText}
   const now = new Date();
   await col.bulkWrite(result.filter((r) => r.el).map((r) => ({
     updateOne: {
-      filter: { de: r.de, kind: 'article' },
+      filter: { de: r.de, kind: KIND },
       // aiEl ενημερώνεται πάντα· το el μόνο σε νέα εγγραφή, ώστε να μη χάνονται διορθώσεις
       update: {
         $set: { aiEl: r.el, count: r.weight, updatedAt: now },

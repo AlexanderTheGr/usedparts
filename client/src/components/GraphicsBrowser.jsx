@@ -95,7 +95,7 @@ export default function GraphicsBrowser({ vehicleId, initialGroup }) {
   if (!groups) return <div className="muted">Φόρτωση ομάδων σχεδίων…</div>;
 
   const f = q.trim().toLowerCase();
-  const list = groups.filter((x) => !f || x.name.toLowerCase().includes(f));
+  const list = groups.filter((x) => !f || x.name.toLowerCase().includes(f) || (x.nameOrig || '').toLowerCase().includes(f));
   const cur = groups.find((x) => x.id === gid);
   gidRef.current = gid;
   groupName.current = cur?.name || '';
@@ -106,7 +106,7 @@ export default function GraphicsBrowser({ vehicleId, initialGroup }) {
         <input placeholder={`Αναζήτηση σε ${groups.length} σχέδια…`} value={q} onChange={(e) => setQ(e.target.value)} />
         <div className="gfx-list">
           {list.map((x) => (
-            <button key={x.id} className={x.id === gid ? 'on' : ''} onClick={() => setGid(x.id)}>{x.name}</button>
+            <button key={x.id} className={x.id === gid ? 'on' : ''} onClick={() => setGid(x.id)} title={x.nameOrig ? `DE: ${x.nameOrig}` : undefined}>{x.name}{x.missing && <span className="tag de" style={{ marginLeft: 6 }}>DE</span>}</button>
           ))}
           {!list.length && <div className="muted small" style={{ padding: 8 }}>Κανένα σχέδιο.</div>}
         </div>

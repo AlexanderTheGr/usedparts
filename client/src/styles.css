@@ -169,3 +169,10 @@ table.types td { font-size: 13px; }
 .tr-status.warn { background: #fff4d6; color: #7a5a00; }
 .tr-missing { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; max-height: 220px; overflow: auto; }
 .tag.de { background: #fff4d6; color: #7a5a00; font-size: 10px; padding: 0 5px; }
+/* ένδειξη μεταφράσεων στο μενού */
+.nav-badge { display: inline-block; margin-left: 8px; min-width: 20px; padding: 0 6px; border-radius: 10px; font-size: 11px; line-height: 18px; text-align: center; background: #3a4458; color: #cfd5df; }
+.nav-badge.new { background: #f59e0b; color: #1d2230; font-weight: 700; }
+.nav-badge.run { background: #1f6feb; color: #fff; }
+.tr-tab-new { margin-left: 4px; background: #f59e0b; color: #1d2230; border-radius: 8px; padding: 0 5px; font-size: 11px; font-weight: 700; }
+.tr-newrow td { background: #fffaf0; }
+.tr-ai { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: #fff8e6; border: 1px solid #f5d48a; border-radius: 8px; padding: 10px 12px; margin-bottom: 12px; }
