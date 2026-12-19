@@ -81,6 +81,8 @@ export default function Translations() {
   const [page, setPage] = useState(1);
   const [data, setData] = useState({ items: [], total: 0, limit: 50, kinds: {} });
   const [loading, setLoading] = useState(false);
+  const [bulk, setBulk] = useState(null); // { ids, approved } τελευταίας μαζικής έγκρισης, για αναίρεση
+  const [bulkBusy, setBulkBusy] = useState(false);
   const top = useRef(null);
 
   const load = () => {
@@ -98,9 +100,25 @@ export default function Translations() {
     return {
       ...d,
       items: d.items.map((x) => (x._id === t._id ? t : x)),
+      approvable: Math.max(0, (d.approvable || 0) - delta),
       kinds: { ...d.kinds, [t.kind]: { ...kk, reviewed: kk.reviewed + delta } },
     };
   });
+
+  const approveAll = async () => {
+    const n = data.approvable || 0;
+    if (!n || !confirm(`Έγκριση ${n} μεταφράσεων${q ? ` που ταιριάζουν στο «${q}»` : ''}, σε όλες τις σελίδες, με την τελική μετάφραση όπως είναι;`)) return;
+    setBulkBusy(true);
+    try { setBulk(await api('/translations/approve-all', { method: 'POST', body: { kind, status, q } })); load(); }
+    catch (e) { alert(e.message); }
+    setBulkBusy(false);
+  };
+  const undoBulk = async () => {
+    setBulkBusy(true);
+    try { await api('/translations/unapprove', { method: 'POST', body: { ids: bulk.ids } }); setBulk(null); load(); }
+    catch (e) { alert(e.message); }
+    setBulkBusy(false);
+  };
 
   const pages = Math.max(1, Math.ceil(data.total / data.limit));
   const k = data.kinds[kind] || { total: 0, reviewed: 0 };
@@ -124,7 +142,17 @@ export default function Translations() {
         </select>
         <span className="muted">Ελεγμένες: <b>{k.reviewed}</b> / {k.total}</span>
         <div className="tr-prog"><div style={{ width: `${k.total ? (100 * k.reviewed) / k.total : 0}%` }} /></div>
+        <button className="btn primary" disabled={bulkBusy || !data.approvable} onClick={approveAll} title="Εγκρίνει όλες τις μη ελεγμένες που ταιριάζουν στα φίλτρα, σε όλες τις σελίδες">
+          ✓ Έγκριση όλων{data.approvable ? ` (${data.approvable})` : ''}
+        </button>
       </div>
+      {bulk && (
+        <div className="notice row">
+          Εγκρίθηκαν {bulk.approved} μεταφράσεις.
+          {bulk.approved > 0 && <button className="link" disabled={bulkBusy} onClick={undoBulk}>Αναίρεση</button>}
+          <button className="link" style={{ marginLeft: 'auto' }} onClick={() => setBulk(null)}>✕</button>
+        </div>
+      )}
 
       {!loading && !data.items.length
         ? <div className="card muted">{k.total ? 'Δεν βρέθηκαν εγγραφές με αυτά τα φίλτρα.' : 'Δεν υπάρχουν ακόμα μεταφράσεις σε αυτή την κατηγορία.'}</div>

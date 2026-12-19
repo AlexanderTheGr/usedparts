@@ -5,14 +5,11 @@ import { ah } from '../lib/async.js';
 const r = Router();
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-// Λίστα με φίλτρα: kind, q (γερμανικά ή ελληνικά), status = all | pending | reviewed | manual
-r.get('/', ah(async (req, res) => {
-  const kind = String(req.query.kind || 'term');
-  const status = String(req.query.status || 'all');
-  const q = String(req.query.q || '').trim().slice(0, 100);
-  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
-  const page = Math.max(Number(req.query.page) || 1, 1);
-
+// Φίλτρο από kind, q (γερμανικά ή ελληνικά), status = all | pending | reviewed | manual
+function buildFilter(src) {
+  const kind = String(src.kind || 'term');
+  const status = String(src.status || 'all');
+  const q = String(src.q || '').trim().slice(0, 100);
   const filter = { kind };
   if (status === 'pending') filter.reviewed = false;
   if (status === 'reviewed') filter.reviewed = true;
@@ -21,12 +18,38 @@ r.get('/', ah(async (req, res) => {
     const rx = new RegExp(esc(q), 'i');
     filter.$or = [{ de: rx }, { el: rx }, { aiEl: rx }, { alt: rx }];
   }
-  const [items, total, kinds] = await Promise.all([
+  return filter;
+}
+// Προς έγκριση: μη ελεγμένες με μη κενή τελική μετάφραση
+const approvable = (filter) => ({ ...filter, reviewed: false, el: { $nin: ['', null] } });
+
+r.get('/', ah(async (req, res) => {
+  const limit = Math.min(Math.max(Number(req.query.limit) || 50, 1), 200);
+  const page = Math.max(Number(req.query.page) || 1, 1);
+  const filter = buildFilter(req.query);
+  const [items, total, approvableCount, kinds] = await Promise.all([
     Translation.find(filter).sort({ count: -1, de: 1 }).skip((page - 1) * limit).limit(limit).lean(),
     Translation.countDocuments(filter),
+    Translation.countDocuments(approvable(filter)),
     Translation.aggregate([{ $group: { _id: '$kind', total: { $sum: 1 }, reviewed: { $sum: { $cond: ['$reviewed', 1, 0] } } } }]),
   ]);
-  res.json({ items, total, page, limit, kinds: Object.fromEntries(kinds.map((k) => [k._id, { total: k.total, reviewed: k.reviewed }])) });
+  res.json({ items, total, page, limit, approvable: approvableCount, kinds: Object.fromEntries(kinds.map((k) => [k._id, { total: k.total, reviewed: k.reviewed }])) });
+}));
+
+// Έγκριση όλων όσων ταιριάζουν στα τρέχοντα φίλτρα (όλες οι σελίδες), με την τελική μετάφραση όπως είναι.
+// body: { kind, status, q }. Επιστρέφει τα ids για αναίρεση.
+r.post('/approve-all', ah(async (req, res) => {
+  const filter = approvable(buildFilter(req.body || {}));
+  const ids = (await Translation.find(filter).select('_id').lean()).map((t) => t._id);
+  if (ids.length) await Translation.updateMany({ _id: { $in: ids } }, { $set: { reviewed: true } });
+  res.json({ approved: ids.length, ids });
+}));
+
+// Αναίρεση μαζικής έγκρισης: { ids }
+r.post('/unapprove', ah(async (req, res) => {
+  const ids = Array.isArray(req.body?.ids) ? req.body.ids.slice(0, 20000) : [];
+  const out = ids.length ? await Translation.updateMany({ _id: { $in: ids } }, { $set: { reviewed: false } }) : { modifiedCount: 0 };
+  res.json({ reverted: out.modifiedCount });
 }));
 
 // Αποθήκευση μετάφρασης ή/και έγκριση. Η χειροκίνητη αλλαγή δεν ξαναγράφεται από το AI.
