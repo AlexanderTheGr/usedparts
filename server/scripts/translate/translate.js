@@ -2,8 +2,12 @@
 //   glossary : μεταφράζει τους συχνούς όρους (out/terms.json) → out/glossary.json + out/glossary-review.csv
 //   pilot    : μεταφράζει τα N πιο συχνά ονόματα ειδών με το γλωσσάρι → out/pilot.json + out/pilot-review.csv
 //              και τα γράφει στη συλλογή «translations» της βάσης usedparts (source: ai, reviewed: false)
+//   catalog  : μεταφράζει τα ονόματα που εμφανίζονται στις κατηγορίες των οχημάτων της βάσης
+//              (δέντρο OE, TecDoc, κατηγορίες οχήματος) και δεν έχουν ακόμα μετάφραση — ίδια έξοδος με pilot
+//   --dry    : (με catalog) μόνο μετράει τι λείπει, χωρίς κλήση API
 // Χρήση: node server/scripts/translate/translate.js glossary [όροι=500]
 //        node server/scripts/translate/translate.js pilot [ονόματα=200]
+//        node server/scripts/translate/translate.js catalog [μέγιστο=2000] [--dry]
 // Το κλειδί διαβάζεται από το .env (ANTHROPIC_API_KEY) και δεν τυπώνεται πουθενά.
 import '../../env.js';
 import fs from 'node:fs';
@@ -16,17 +20,19 @@ const PRICE = { in: 4, out: 20, cacheRead: 0.2, cacheWrite: 5 }; // $ ανά 1M 
 const OUT = 'server/scripts/translate/out';
 const BATCH = 100;
 
-const [mode, nArg] = process.argv.slice(2);
-if (!['glossary', 'pilot'].includes(mode)) {
-  console.error('Χρήση: translate.js glossary|pilot [πλήθος]');
+const args = process.argv.slice(2);
+const DRY = args.includes('--dry');
+const [mode, nArg] = args.filter((a) => a !== '--dry');
+if (!['glossary', 'pilot', 'catalog'].includes(mode)) {
+  console.error('Χρήση: translate.js glossary|pilot|catalog [πλήθος] [--dry]');
   process.exit(1);
 }
-if (!process.env.ANTHROPIC_API_KEY) {
+if (!process.env.ANTHROPIC_API_KEY && !DRY) {
   console.error('Λείπει το ANTHROPIC_API_KEY από το .env.');
   process.exit(1);
 }
 
-const client = new Anthropic();
+const client = DRY ? null : new Anthropic();
 const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, calls: 0 };
 
 const CONTEXT = `Είσαι επαγγελματίας μεταφραστής τεχνικής ορολογίας αυτοκινήτου από τα γερμανικά στα ελληνικά.
@@ -123,14 +129,42 @@ async function glossary() {
   console.log(`Γλωσσάρι: ${result.length} όροι → ${OUT}/glossary.json, ${OUT}/glossary-review.csv`);
 }
 
+// Ονόματα κατηγοριών/ειδών που εμφανίζονται στα οχήματα της βάσης και δεν έχουν μετάφραση (kind: article).
+// weight = σε πόσα σημεία εμφανίζονται.
+const GREEK = /[\u0370-\u03ff\u1f00-\u1fff]/;
+async function catalogNames(limit) {
+  const db = mongoose.connection.db;
+  const seen = new Map();
+  const add = (n) => { const s = String(n || '').trim(); if (s && !GREEK.test(s)) seen.set(s, (seen.get(s) || 0) + 1); };
+  for (const c of await db.collection('vehiclecatalogs').find({ status: 'ready' }, { projection: { nodes: 1, parts: 1 } }).toArray()) {
+    for (const n of c.nodes || []) { add(n.name); for (const ch of n.children || []) add(ch.name); }
+    for (const p of c.parts || []) { for (const g of p.ga || []) add(g.name); for (const t of p.td || []) add(t.name); }
+  }
+  for (const v of await db.collection('vehicles').find({ categories: { $exists: true } }, { projection: { categories: 1 } }).toArray()) {
+    for (const n of v.categories || []) { add(n.name); for (const ch of n.children || []) add(ch.name); }
+  }
+  const done = new Set((await db.collection('translations').find({ kind: 'article', de: { $in: [...seen.keys()] }, el: { $ne: '' } }, { projection: { _id: 0, de: 1 } }).toArray()).map((t) => t.de));
+  const missing = [...seen].filter(([de]) => !done.has(de)).sort((a, b) => b[1] - a[1]).map(([de, weight]) => ({ de, weight }));
+  console.log(`Ονόματα στις κατηγορίες οχημάτων: ${seen.size} · με μετάφραση: ${done.size} · λείπουν: ${missing.length}`);
+  return missing.slice(0, limit);
+}
+
 async function pilot() {
-  const limit = Number(nArg) || 200;
+  const limit = Number(nArg) || (mode === 'catalog' ? 2000 : 200);
   // γλωσσάρι από τη βάση: περιλαμβάνει τις διορθώσεις του χρήστη από τη σελίδα «Μεταφράσεις»
   await mongoose.connect(process.env.MONGODB_URI);
   const gl = await mongoose.connection.db.collection('translations')
     .find({ kind: 'term', el: { $ne: '' } }, { projection: { _id: 0, de: 1, el: 1 } }).sort({ count: -1 }).toArray();
   if (!gl.length) throw new Error('Δεν υπάρχει γλωσσάρι στη βάση — τρέξτε πρώτα glossary και import.');
-  const names = JSON.parse(fs.readFileSync(`${OUT}/top-names.json`, 'utf8')).slice(0, limit);
+  const names = mode === 'catalog'
+    ? await catalogNames(limit)
+    : JSON.parse(fs.readFileSync(`${OUT}/top-names.json`, 'utf8')).slice(0, limit);
+  if (DRY || !names.length) {
+    if (DRY) console.log('Παράδειγμα:', names.slice(0, 15).map((n) => n.de).join(' | '));
+    await mongoose.disconnect();
+    return;
+  }
+  fs.mkdirSync(OUT, { recursive: true });
   const glossaryText = gl.map((g) => `${g.de} = ${g.el}`).join('\n');
   const system = `${CONTEXT}
 

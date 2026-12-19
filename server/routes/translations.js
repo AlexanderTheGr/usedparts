@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import Translation from '../models/Translation.js';
 import { ah } from '../lib/async.js';
+import { invalidateTranslations } from '../lib/i18n.js';
 
 const r = Router();
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -64,6 +65,7 @@ r.patch('/:id', ah(async (req, res) => {
   }
   if (typeof req.body.reviewed === 'boolean') t.reviewed = req.body.reviewed;
   await t.save();
+  invalidateTranslations(); // οι κατηγορίες δείχνουν αμέσως τη νέα μετάφραση
   res.json(t);
 }));
 

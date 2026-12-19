@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { api, CONDITION, vehicleLabel, VSTATUS } from '../api.js';
 import CategoryTree from '../components/CategoryTree.jsx';
 import PartsTable from '../components/PartsTable.jsx';
@@ -7,6 +7,20 @@ import CatalogBrowser from '../components/CatalogBrowser.jsx';
 import EquipmentModal from '../components/EquipmentModal.jsx';
 
 const dot = (...xs) => xs.filter((x) => x !== undefined && x !== null && x !== '').join(' · ');
+
+// Πόσες κατηγορίες έχουν ελληνική μετάφραση και ποιες λείπουν
+function TranslationStatus({ t }) {
+  const [open, setOpen] = useState(false);
+  const missing = t.total - t.translated;
+  return (
+    <div className={`tr-status ${missing ? 'warn' : 'ok'}`}>
+      Μεταφρασμένες κατηγορίες: <b>{t.translated}</b> / {t.total}
+      {missing > 0 && <> · <button className="link" onClick={() => setOpen(!open)}>{open ? 'απόκρυψη' : `${missing} χωρίς μετάφραση`}</button></>}
+      {' · '}<Link to="/translations">Μεταφράσεις</Link>
+      {open && <div className="tr-missing">{t.missing.map((m) => <span key={m} className="tag">{m}</span>)}</div>}
+    </div>
+  );
+}
 
 export default function VehicleDetail() {
   const { id } = useParams();
@@ -122,6 +136,7 @@ export default function VehicleDetail() {
           <h2>Δημιουργία καταχωρήσεων από κατηγορίες</h2>
           <button className="link" onClick={() => loadCats(true)}>Ανανέωση</button>
         </div>
+        {cats?.translation?.total > 0 && <TranslationStatus t={cats.translation} />}
         {cats ? <CategoryTree categories={cats.categories} existing={cats.existing} selected={selected} onChange={setSelected} />
           : catsErr ? <div className="muted">{catsErr}</div> : <div className="muted">Φόρτωση κατηγοριών…</div>}
       </div>

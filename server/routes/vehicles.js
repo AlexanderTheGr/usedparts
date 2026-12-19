@@ -10,6 +10,7 @@ import { modelTree } from '../lib/modelTree.js';
 import { buildContext, renderPattern } from '../lib/title.js';
 import { ah } from '../lib/async.js';
 import { normalizeVin, validateVin } from '../lib/vin.js';
+import { translationMap, tr, trTree } from '../lib/i18n.js';
 
 const r = Router();
 
@@ -141,6 +142,20 @@ r.get('/:id/catalog/:kind', ah(async (req, res) => {
     cat.status = 'error';
     cat.error = 'Η φόρτωση διακόπηκε. Δοκίμασε ξανά.';
   }
+  if (cat.nodes) {
+    // ελληνικά ονόματα από τις μεταφράσεις (το γερμανικό μένει στο nameOrig)
+    const map = await translationMap();
+    const { nodes, stats } = trTree(map, cat.nodes);
+    cat.nodes = nodes;
+    cat.translation = { total: stats.total, translated: stats.translated };
+    if (cat.parts) {
+      cat.parts = cat.parts.map((p) => ({
+        ...p,
+        ga: (p.ga || []).map((g) => ({ ...g, name: tr(map, g.name).name })),
+        td: (p.td || []).map((t) => ({ ...t, name: tr(map, t.name).name })),
+      }));
+    }
+  }
   res.json({ ...cat, supported });
 }));
 
@@ -218,7 +233,9 @@ r.get('/:id/categories', ah(async (req, res) => {
   }
   // σημείωσε ποιες κατηγορίες έχουν ήδη καταχώρηση
   const existing = await Part.distinct('categoryId', { vehicle: v._id });
-  res.json({ categories: v.categories, existing, fetchedAt: v.categoriesFetchedAt });
+  // ελληνικά ονόματα από τις μεταφράσεις· stats/missing για να φαίνονται οι ελλείψεις
+  const { nodes, stats } = trTree(await translationMap(), v.categories);
+  res.json({ categories: nodes, existing, fetchedAt: v.categoriesFetchedAt, translation: stats });
 }));
 
 r.get('/:id/categories/:catId/oem', ah(async (req, res) => {

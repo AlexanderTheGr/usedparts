@@ -163,3 +163,9 @@ table.types td { font-size: 13px; }
 .tr-act { white-space: nowrap; text-align: right; }
 .tr-err { color: var(--danger); font-size: 12px; margin-top: 3px; }
 .tr-pager { justify-content: center; gap: 14px; margin: 16px 0; align-items: center; }
+/* κατάσταση μεταφράσεων στις κατηγορίες */
+.tr-status { font-size: 13px; padding: 8px 12px; border-radius: 8px; margin-bottom: 12px; }
+.tr-status.ok { background: #e3f4e5; color: var(--ok); }
+.tr-status.warn { background: #fff4d6; color: #7a5a00; }
+.tr-missing { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 8px; max-height: 220px; overflow: auto; }
+.tag.de { background: #fff4d6; color: #7a5a00; font-size: 10px; padding: 0 5px; }

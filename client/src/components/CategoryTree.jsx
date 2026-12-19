@@ -5,14 +5,14 @@ export function flattenLeaves(nodes, path = []) {
   const out = [];
   for (const n of nodes || []) {
     if (n.children?.length) out.push(...flattenLeaves(n.children, [...path, n.name]));
-    else out.push({ id: n.id, name: n.name, path });
+    else out.push({ id: n.id, name: n.name, path, nameOrig: n.nameOrig, missing: n.missing });
   }
   return out;
 }
 
 function Group({ node, selected, toggle, existing, filter, depth = 0 }) {
   const leaves = useMemo(() => flattenLeaves([node]), [node]);
-  const visible = leaves.filter((l) => !filter || l.name.toLowerCase().includes(filter) || l.path.join(' ').toLowerCase().includes(filter));
+  const visible = leaves.filter((l) => !filter || l.name.toLowerCase().includes(filter) || (l.nameOrig || '').toLowerCase().includes(filter) || l.path.join(' ').toLowerCase().includes(filter));
   if (!visible.length) return null;
   const selectable = visible.filter((l) => !existing.has(l.id));
   const all = selectable.length > 0 && selectable.every((l) => selected.has(l.id));
@@ -30,9 +30,9 @@ function Group({ node, selected, toggle, existing, filter, depth = 0 }) {
       </div>
     ) : (
       visible.some((l) => l.id === c.id) && (
-        <label key={c.id} className={`item ${existing.has(c.id) ? 'done' : ''}`}>
+        <label key={c.id} className={`item ${existing.has(c.id) ? 'done' : ''}`} title={c.nameOrig ? `DE: ${c.nameOrig}` : c.missing ? 'Χωρίς ελληνική μετάφραση' : undefined}>
           <input type="checkbox" disabled={existing.has(c.id)} checked={selected.has(c.id)} onChange={() => toggle([leaves.find((l) => l.id === c.id)], !selected.has(c.id))} />
-          {c.name} {existing.has(c.id) && <span className="tag">υπάρχει</span>}
+          {c.name} {c.missing && <span className="tag de">DE</span>} {existing.has(c.id) && <span className="tag">υπάρχει</span>}
         </label>
       )
     )
