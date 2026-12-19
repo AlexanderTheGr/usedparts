@@ -14,8 +14,8 @@ function TranslationStatus({ t }) {
   const missing = t.total - t.translated;
   return (
     <div className={`tr-status ${missing ? 'warn' : 'ok'}`}>
-      Μεταφρασμένες κατηγορίες: <b>{t.translated}</b> / {t.total}
-      {missing > 0 && <> · <button className="link" onClick={() => setOpen(!open)}>{open ? 'απόκρυψη' : `${missing} χωρίς μετάφραση`}</button></>}
+      Κατηγορίες στα ελληνικά (εγκεκριμένες): <b>{t.translated}</b> / {t.total}
+      {missing > 0 && <> · <button className="link" onClick={() => setOpen(!open)}>{open ? 'απόκρυψη' : `${missing} ακόμα στα γερμανικά`}</button></>}
       {' · '}<Link to="/translations">Μεταφράσεις</Link>
       {open && <div className="tr-missing">{t.missing.map((m) => <span key={m} className="tag">{m}</span>)}</div>}
     </div>

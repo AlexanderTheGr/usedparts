@@ -1,5 +1,5 @@
 // Εφαρμογή των μεταφράσεων (συλλογή translations, kind: article) στα ονόματα κατηγοριών/ειδών.
-// Χρησιμοποιείται η «Τελική μετάφραση» (el) όπου υπάρχει, ελεγμένη ή όχι· αλλιώς μένει το γερμανικό.
+// Χρησιμοποιείται η «Τελική μετάφραση» (el) μόνο όταν έχει εγκριθεί (reviewed)· αλλιώς μένει το γερμανικό.
 import Translation from '../models/Translation.js';
 
 const TTL = 60_000;
@@ -12,7 +12,7 @@ export function invalidateTranslations() {
 
 export function translationMap() {
   if (cache.p && Date.now() - cache.at < TTL) return cache.p;
-  const p = Translation.find({ kind: 'article', el: { $nin: ['', null] } }, { _id: 0, de: 1, el: 1 }).lean()
+  const p = Translation.find({ kind: 'article', reviewed: true, el: { $nin: ['', null] } }, { _id: 0, de: 1, el: 1 }).lean()
     .then((rows) => new Map(rows.map((r) => [r.de, r.el])))
     .catch((e) => { invalidateTranslations(); throw e; });
   cache = { at: Date.now(), p };

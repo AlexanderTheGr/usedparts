@@ -30,7 +30,7 @@ function Group({ node, selected, toggle, existing, filter, depth = 0 }) {
       </div>
     ) : (
       visible.some((l) => l.id === c.id) && (
-        <label key={c.id} className={`item ${existing.has(c.id) ? 'done' : ''}`} title={c.nameOrig ? `DE: ${c.nameOrig}` : c.missing ? 'Χωρίς ελληνική μετάφραση' : undefined}>
+        <label key={c.id} className={`item ${existing.has(c.id) ? 'done' : ''}`} title={c.nameOrig ? `DE: ${c.nameOrig}` : c.missing ? 'Η ελληνική μετάφραση δεν έχει εγκριθεί ακόμα' : undefined}>
           <input type="checkbox" disabled={existing.has(c.id)} checked={selected.has(c.id)} onChange={() => toggle([leaves.find((l) => l.id === c.id)], !selected.has(c.id))} />
           {c.name} {c.missing && <span className="tag de">DE</span>} {existing.has(c.id) && <span className="tag">υπάρχει</span>}
         </label>

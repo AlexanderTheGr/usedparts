@@ -138,7 +138,7 @@ async function catalogNames(limit) {
   const add = (n) => { const s = String(n || '').trim(); if (s && !GREEK.test(s)) seen.set(s, (seen.get(s) || 0) + 1); };
   for (const c of await db.collection('vehiclecatalogs').find({ status: 'ready' }, { projection: { nodes: 1, parts: 1 } }).toArray()) {
     for (const n of c.nodes || []) { add(n.name); for (const ch of n.children || []) add(ch.name); }
-    for (const p of c.parts || []) { for (const g of p.ga || []) add(g.name); for (const t of p.td || []) add(t.name); }
+    for (const p of c.parts || []) { add(p.name); for (const g of p.ga || []) add(g.name); for (const t of p.td || []) add(t.name); }
   }
   for (const v of await db.collection('vehicles').find({ categories: { $exists: true } }, { projection: { categories: 1 } }).toArray()) {
     for (const n of v.categories || []) { add(n.name); for (const ch of n.children || []) add(ch.name); }

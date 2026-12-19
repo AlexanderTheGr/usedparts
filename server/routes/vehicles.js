@@ -151,6 +151,7 @@ r.get('/:id/catalog/:kind', ah(async (req, res) => {
     if (cat.parts) {
       cat.parts = cat.parts.map((p) => ({
         ...p,
+        ...tr(map, p.name),
         ga: (p.ga || []).map((g) => ({ ...g, name: tr(map, g.name).name })),
         td: (p.td || []).map((t) => ({ ...t, name: tr(map, t.name).name })),
       }));

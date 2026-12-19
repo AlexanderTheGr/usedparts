@@ -43,6 +43,7 @@ r.post('/approve-all', ah(async (req, res) => {
   const filter = approvable(buildFilter(req.body || {}));
   const ids = (await Translation.find(filter).select('_id').lean()).map((t) => t._id);
   if (ids.length) await Translation.updateMany({ _id: { $in: ids } }, { $set: { reviewed: true } });
+  invalidateTranslations();
   res.json({ approved: ids.length, ids });
 }));
 
@@ -50,6 +51,7 @@ r.post('/approve-all', ah(async (req, res) => {
 r.post('/unapprove', ah(async (req, res) => {
   const ids = Array.isArray(req.body?.ids) ? req.body.ids.slice(0, 20000) : [];
   const out = ids.length ? await Translation.updateMany({ _id: { $in: ids } }, { $set: { reviewed: false } }) : { modifiedCount: 0 };
+  invalidateTranslations();
   res.json({ reverted: out.modifiedCount });
 }));
 
