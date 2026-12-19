@@ -7,6 +7,7 @@ import VehicleDetail from './pages/VehicleDetail.jsx';
 import Parts from './pages/Parts.jsx';
 import PartEdit from './pages/PartEdit.jsx';
 import Templates from './pages/Templates.jsx';
+import Translations from './pages/Translations.jsx';
 
 function Shell({ children }) {
   const nav = useNavigate();
@@ -18,6 +19,7 @@ function Shell({ children }) {
         <NavLink to="/vehicles">Οχήματα</NavLink>
         <NavLink to="/parts">Ανταλλακτικά</NavLink>
         <NavLink to="/templates">Πρότυπα τίτλων</NavLink>
+        <NavLink to="/translations">Μεταφράσεις</NavLink>
         <button className="link logout" onClick={() => { setToken(null); nav('/login'); }}>Αποσύνδεση</button>
       </aside>
       <main>{children}</main>
@@ -37,7 +39,8 @@ export default function App() {
       <Route path="/parts" element={<Private><Parts /></Private>} />
       <Route path="/parts/:id" element={<Private><PartEdit /></Private>} />
       <Route path="/templates" element={<Private><Templates /></Private>} />
-      <Route path="*" element={<Navigate to="/vehicles" replace />} />
+      <Route path="/translations" element={<Private><Translations /></Private>} />
+      <Route path="*"element={<Navigate to="/vehicles" replace />} />
     </Routes>
   );
 }

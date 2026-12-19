@@ -6,3 +6,5 @@ uploads/*
 .env
 .env.*
 !.env.example
+
+server/scripts/translate/out/

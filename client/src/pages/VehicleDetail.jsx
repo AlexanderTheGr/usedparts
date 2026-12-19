@@ -3,12 +3,18 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { api, CONDITION, vehicleLabel, VSTATUS } from '../api.js';
 import CategoryTree from '../components/CategoryTree.jsx';
 import PartsTable from '../components/PartsTable.jsx';
+import CatalogBrowser from '../components/CatalogBrowser.jsx';
+import EquipmentModal from '../components/EquipmentModal.jsx';
+
+const dot = (...xs) => xs.filter((x) => x !== undefined && x !== null && x !== '').join(' · ');
 
 export default function VehicleDetail() {
   const { id } = useParams();
   const nav = useNavigate();
   const [v, setV] = useState(null);
   const [cats, setCats] = useState(null);
+  const [catsErr, setCatsErr] = useState('');
+  const [showEq, setShowEq] = useState(false);
   const [selected, setSelected] = useState(new Map());
   const [templates, setTemplates] = useState([]);
   const [opts, setOpts] = useState({ templateId: '', price: '', condition: 'used', location: '', status: 'draft' });
@@ -18,7 +24,10 @@ export default function VehicleDetail() {
   const [msg, setMsg] = useState('');
 
   const loadParts = useCallback(() => api(`/parts?vehicle=${id}&limit=500`).then((r) => setParts(r.items)), [id]);
-  const loadCats = useCallback((refresh) => api(`/vehicles/${id}/categories${refresh ? '?refresh=1' : ''}`).then(setCats), [id]);
+  const loadCats = useCallback((refresh) => api(`/vehicles/${id}/categories${refresh ? '?refresh=1' : ''}`)
+    .then((c) => { setCats(c); setCatsErr(''); })
+    .catch((e) => { setCats(null); setCatsErr(e.message); }), [id]);
+  const onCatalogReady = useCallback((kind) => { if (kind === 'oe') loadCats(true); }, [loadCats]);
 
   useEffect(() => {
     api(`/vehicles/${id}`).then(setV);
@@ -58,18 +67,36 @@ export default function VehicleDetail() {
   return (
     <>
       <div className="row spread">
-        <h1>{vehicleLabel(v)}</h1>
+        <h1>{v.displayName || vehicleLabel(v)}</h1>
         <button className="btn danger" onClick={remove}>Διαγραφή</button>
       </div>
 
+      <div className="card vhead">
+        <div className="vhead-items">
+          <div><span>Μάρκα / μοντέλο</span><b>{dot(v.make, v.model)}</b></div>
+          <div><span>Έκδοση</span><b>{v.variant || '—'}</b></div>
+          <div><span>Κατασκευή</span><b>{v.constructionDate ? new Date(v.constructionDate).toLocaleDateString('el-GR') : v.year || '—'}</b>
+            {v.yearFrom && <small>παραγωγή μοντέλου {v.yearFrom}–{v.yearTo || 'σήμερα'}</small>}</div>
+          <div><span>Κινητήρας</span><b>{dot(v.engine && `${v.engine} L`, v.kw && `${v.kw} kW / ${v.hp} PS`) || '—'}</b>
+            {(v.engineCodes?.length || v.engineCode) && <small>κωδ. {(v.engineCodes?.length ? v.engineCodes : [v.engineCode]).join(', ')}</small>}</div>
+          {v.fuel && <div><span>Καύσιμο</span><b>{v.fuel}</b></div>}
+          {v.bodyType && <div><span>Αμάξωμα</span><b>{dot(v.bodyType, v.doors && `${v.doors} πόρτες`, v.seats && `${v.seats} θέσεις`)}</b></div>}
+          {v.transmission && <div><span>Κιβώτιο</span><b>{v.transmission}</b></div>}
+          {v.driveType && <div><span>Κίνηση</span><b>{v.driveType}</b></div>}
+          {v.ktypes?.length > 0 && <div><span>KType (TecDoc)</span><b className="mono">{v.ktypes.join(', ')}</b></div>}
+        </div>
+        {v.equipment?.length > 0 && (
+          <button className="btn" onClick={() => setShowEq(true)}>Εξοπλισμός ({v.equipment.length})</button>
+        )}
+      </div>
+      {showEq && <EquipmentModal vehicle={v} onClose={() => setShowEq(false)} />}
+
       <div className="card">
         <div className="row" style={{ alignItems: 'flex-start', gap: 40 }}>
-          <div className="kv" style={{ minWidth: 380 }}>
+          <div className="kv" style={{ minWidth: 300 }}>
             <div>VIN</div><div><input key={v.vin || ''} defaultValue={v.vin || ''} maxLength={17} placeholder="χωρίς VIN" style={{ fontFamily: 'monospace', width: 200, textTransform: 'uppercase' }}
               onBlur={async (e) => { const val = e.target.value.trim().toUpperCase(); if (val !== (v.vin || '') && !(await update({ vin: val }))) e.target.value = v.vin || ''; }} /></div>
-            <div>Μοντέλο</div><div>{v.make} {v.model} ({v.yearFrom}–{v.yearTo || ''})</div>
-            <div>Κινητήρας</div><div>{v.engine} · {v.engineCode} · {v.kw}kW/{v.hp}hp · {v.ccm}cc · {v.fuel}</div>
-            <div>Αμάξωμα</div><div>{v.bodyType}</div>
+            <div>Καταχώρηση</div><div>{v.source === 'vin' ? 'Ταυτοποίηση VIN' : 'Επιλογή μοντέλου'} · {v.provider?.name || '—'}</div>
           </div>
           <div className="grid" style={{ flex: 1 }}>
             <label>Κατάσταση<select value={v.status} onChange={(e) => update({ status: e.target.value })}>{Object.entries(VSTATUS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -86,11 +113,17 @@ export default function VehicleDetail() {
       {err && !selected.size && <div className="error">{err}</div>}
 
       <div className="card">
+        <h2>Κατάλογος ανταλλακτικών</h2>
+        <CatalogBrowser vehicleId={id} hasVin={!!v.vin} identified={v.source === 'vin'} onReady={onCatalogReady} />
+      </div>
+
+      <div className="card">
         <div className="row spread">
-          <h2>Κατηγορίες ανταλλακτικών</h2>
-          <button className="link" onClick={() => loadCats(true)}>Ανανέωση από API</button>
+          <h2>Δημιουργία καταχωρήσεων από κατηγορίες</h2>
+          <button className="link" onClick={() => loadCats(true)}>Ανανέωση</button>
         </div>
-        {cats ? <CategoryTree categories={cats.categories} existing={cats.existing} selected={selected} onChange={setSelected} /> : <div className="muted">Φόρτωση κατηγοριών…</div>}
+        {cats ? <CategoryTree categories={cats.categories} existing={cats.existing} selected={selected} onChange={setSelected} />
+          : catsErr ? <div className="muted">{catsErr}</div> : <div className="muted">Φόρτωση κατηγοριών…</div>}
       </div>
 
       <h2>Ανταλλακτικά οχήματος ({parts.length})</h2>

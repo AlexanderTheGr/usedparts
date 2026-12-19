@@ -20,6 +20,20 @@ const VehicleSchema = new mongoose.Schema(
     hp: Number,
     ccm: Number,
     bodyType: String,
+    // επιπλέον στοιχεία ταυτοποίησης (από VIN)
+    displayName: String,
+    constructionDate: String,
+    engineCodes: [String],
+    transmission: String,
+    driveType: String,
+    doors: Number,
+    seats: Number,
+    ktypes: [Number],
+    hsn: String,
+    tsn: String,
+    colors: { type: [{ _id: false, name: String, value: String, code: String }], default: undefined },
+    equipment: { type: [{ _id: false, name: String, category: String, type: { type: String }, codes: [String] }], default: undefined },
+    manufacturerEquipment: { type: [String], default: undefined },
     // στοιχεία του συγκεκριμένου φυσικού οχήματος
     color: String,
     mileage: Number,
@@ -35,6 +49,8 @@ const VehicleSchema = new mongoose.Schema(
     // cache του δέντρου κατηγοριών για να μη χτυπάμε συνέχεια το API
     categories: { type: [CategoryNodeSchema], default: undefined },
     categoriesFetchedAt: Date,
+    // ό,τι άνοιξε ο χρήστης (δέντρο μοντέλου / σχέδια) — όχι μαζική σάρωση
+    searches: { type: [{ _id: false, kind: String, ref: String, name: String, group: String, groupName: String, at: Date }], default: undefined },
   },
   { timestamps: true }
 );

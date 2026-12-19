@@ -14,7 +14,7 @@ server/
   env.js              chdir στη ρίζα + .env (φορτώνεται πρώτο)
   models/             Vehicle, Part, TitleTemplate, Counter (SKU)
   routes/             catalog, vehicles, parts, templates, export
-  providers/          εξωτερικό API κατηγοριών/VIN (index.js = διεπαφή, mock.js = ψεύτικα δεδομένα)
+  providers/          εξωτερικό API κατηγοριών/VIN (index.js = διεπαφή, mock.js = ψεύτικα δεδομένα, proparts.js = ProParts)
   lib/title.js        render προτύπων τίτλου {category} {make} ...
 client/src/
   pages/              Vehicles, NewVehicle, VehicleDetail, Parts, PartEdit, Templates, Login
@@ -47,10 +47,12 @@ npm start                   # http://localhost:3000
 | Method | Path | |
 |---|---|---|
 | POST | `/api/auth/login` | `{username,password}` → JWT |
-| GET | `/api/catalog/vin/:vin` | αποκωδικοποίηση VIN (προεπισκόπηση) |
+| GET | `/api/catalog/vin/:vin/check` | δωρεάν έλεγχος: μπορεί να ταυτοποιηθεί το VIN; (+ αν υπάρχει ήδη στη βάση) |
 | GET | `/api/catalog/makes`, `/makes/:id/models`, `/models/:id/types` | επιλογή οχήματος χωρίς VIN |
 | GET/POST | `/api/vehicles` | λίστα / δημιουργία (`{vin}` ή `{vehicleId}`) |
 | GET | `/api/vehicles/:id/categories` | δέντρο κατηγοριών (cache στο όχημα, `?refresh=1`) |
+| GET | `/api/vehicles/:id/catalog/:kind` | δέντρο `oe` ή `tecdoc` με κωδικούς (κατάσταση `none`/`loading`/`ready`/`error`) |
+| POST | `/api/vehicles/:id/catalog/:kind/load` | φόρτωση στο παρασκήνιο από τον provider (`{refresh:true}` για νέα) |
 | POST | `/api/vehicles/:id/parts` | μαζική δημιουργία από `{categories:[{id,name,path}], templateId, price, status}` |
 | GET/PATCH/DELETE | `/api/parts/:id` | |
 | PATCH | `/api/parts/bulk` | `{ids, set:{status,price,channels}}` |

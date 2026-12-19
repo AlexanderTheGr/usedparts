@@ -80,6 +80,11 @@ const WMI = { WVW: 't-1001', WV1: 't-1002', VNK: 't-2001', SB1: 't-2001', W0L: '
 export default {
   name: 'mock',
 
+  async checkVin(vin) {
+    const v = vin.toUpperCase();
+    return { vin: v, valid: /^[A-HJ-NPR-Z0-9]{17}$/.test(v), possible: 'POSSIBLE', possibleFromYear: null, reason: null, manufacturers: [], wmi: v.slice(0, 3) };
+  },
+
   async decodeVin(vin) {
     const v = vin.toUpperCase();
     if (!/^[A-HJ-NPR-Z0-9]{17}$/.test(v)) throw Object.assign(new Error('Μη έγκυρο VIN (17 χαρακτήρες, χωρίς I/O/Q)'), { status: 400 });
@@ -96,6 +101,8 @@ export default {
   },
 
   async listMakes() { return MAKES; },
+  // το mock δεν έχει σειρές: μία «σειρά» ανά μάρκα με id = id μάρκας
+  async listGroups(makeId) { return MODELS[makeId] ? [{ id: makeId, name: 'Όλα τα μοντέλα' }] : []; },
   async listModels(makeId) { return MODELS[makeId] || []; },
   async listTypes(modelId) { return TYPES[modelId] || []; },
   async getVehicleType(vehicleId) {

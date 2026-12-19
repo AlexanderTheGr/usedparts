@@ -58,3 +58,108 @@ tr:hover td { background: #fafcff; }
 .login { max-width: 340px; margin: 12vh auto; }
 .kv { display: grid; grid-template-columns: 130px 1fr; gap: 4px 12px; }
 .kv div:nth-child(odd) { color: var(--muted); }
+/* --- Νέο όχημα: βήματα VIN --- */
+.steps { display: flex; gap: 8px; margin-bottom: 12px; flex-wrap: wrap; }
+.steps span { padding: 5px 10px; border-radius: 14px; background: #eef1f5; color: var(--muted); font-size: 13px; }
+.steps span.on { background: #e6efff; color: var(--primary); font-weight: 600; }
+.steps span.done { background: #e3f4e5; color: var(--ok); }
+.steps small { font-weight: 400; opacity: .8; }
+.vincheck { margin-top: 12px; padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); }
+.vincheck.ok { background: #e3f4e5; border-color: #c6e6ca; color: #1f5d24; }
+.vincheck.warn { background: #fff7e0; border-color: #f2dea0; color: #6b5300; }
+.vincheck.bad { background: #fde8e8; border-color: #f3c3c3; color: var(--danger); }
+/* --- Header οχήματος --- */
+.vhead { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; }
+.vhead-items { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px 18px; flex: 1; }
+.vhead-items > div { display: flex; flex-direction: column; gap: 2px; }
+.vhead-items span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .03em; }
+.vhead-items small { font-size: 12px; color: var(--muted); }
+.mono { font-family: ui-monospace, Consolas, monospace; }
+.small { font-size: 12px; }
+label.inline { flex-direction: row; align-items: center; gap: 6px; color: var(--text); font-size: 13px; }
+/* --- Modal --- */
+.modal-back { position: fixed; inset: 0; background: rgba(15, 20, 30, .45); display: flex; align-items: flex-start; justify-content: center; padding: 5vh 16px; z-index: 50; }
+.modal { background: #fff; border-radius: 12px; width: min(640px, 100%); max-height: 90vh; display: flex; flex-direction: column; box-shadow: 0 10px 40px rgba(0,0,0,.25); }
+.modal.wide { width: min(1100px, 100%); }
+.modal-head { display: flex; justify-content: space-between; align-items: center; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.modal-head h2 { margin: 0; }
+.modal-head .link { font-size: 18px; color: var(--muted); }
+.modal-body { padding: 16px 18px; overflow: auto; }
+.eq-colors { display: flex; flex-direction: column; gap: 4px; margin-bottom: 14px; }
+.eq-grid { columns: 3 280px; column-gap: 16px; }
+.eq-group { break-inside: avoid; margin-bottom: 14px; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+.eq-group h3, .modal-body h3 { font-size: 13px; margin: 0 0 6px; }
+.eq-group ul { margin: 0; padding-left: 16px; }
+.eq-group li { margin: 2px 0; font-size: 13px; }
+.tag.eq-VARIANT { background: #e6efff; color: var(--primary); }
+.tag.eq-SPECIAL { background: #fff4d6; }
+.eq-manuf { display: flex; flex-wrap: wrap; gap: 4px; }
+/* --- Κατάλογος OE / TecDoc --- */
+.tabs .cnt { margin-left: 6px; font-size: 11px; padding: 1px 6px; border-radius: 8px; background: rgba(0,0,0,.08); }
+.loadbox { padding: 12px; border: 1px dashed var(--line); border-radius: 8px; display: flex; flex-direction: column; gap: 8px; }
+.bar { height: 6px; background: #eef1f5; border-radius: 4px; overflow: hidden; }
+.bar > div { height: 100%; background: var(--primary); transition: width .4s; }
+.cat-split { display: grid; grid-template-columns: minmax(260px, 360px) 1fr; gap: 12px; align-items: start; }
+.cat-tree, .cat-detail { border: 1px solid var(--line); border-radius: 8px; max-height: 70vh; overflow: auto; }
+.cat-tree { padding: 4px 0; }
+.thead { display: flex; align-items: center; }
+.thead.sel, .tleaf.sel { background: #e6efff; }
+.caret { background: none; border: 0; cursor: pointer; width: 24px; color: var(--muted); font-size: 12px; padding: 6px 0 6px 6px; }
+.tname, .tleaf { background: none; border: 0; cursor: pointer; font: inherit; text-align: left; color: var(--text); padding: 6px 8px; }
+.tname { font-weight: 600; flex: 1; }
+.tleaf { display: block; width: 100%; padding: 4px 8px 4px 34px; font-size: 13px; }
+.tleaf.td { padding-left: 10px; }
+.tleaf.empty { color: var(--muted); }
+.tname:hover, .tleaf:hover { background: #f3f6fb; }
+.cat-detail-head { padding: 10px 12px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: #fff; }
+.cat-parts th { white-space: nowrap; }
+@media (max-width: 1100px) { .cat-split { grid-template-columns: 1fr; } .cat-tree { max-height: 40vh; } }
+.cat-parts td { font-size: 13px; }
+/* --- Επιλογή έκδοσης --- */
+table.types { border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+table.types tbody tr { cursor: pointer; }
+table.types tr.sel td { background: #e6efff; }
+table.types td { font-size: 13px; }
+/* --- Σχέδια (CarKit24) --- */
+.gfx-split { display: grid; grid-template-columns: 260px 1fr; gap: 12px; min-height: 560px; }
+.gfx-groups { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.gfx-groups input { width: 100%; }
+.gfx-list { border: 1px solid var(--line); border-radius: 8px; overflow: auto; max-height: 640px; }
+.gfx-list button { display: block; width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); padding: 7px 10px; font-size: 13px; cursor: pointer; }
+.gfx-list button:hover { background: #f3f6fb; }
+.gfx-list button.on { background: #e6efff; font-weight: 600; }
+.gfx-main { min-width: 0; }
+.gfx-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(300px, 1fr); gap: 12px; }
+.gfx-svg { border: 1px solid var(--line); border-radius: 8px; background: #fff; height: 640px; overflow: auto; }
+.gfx-svg svg { width: 100%; height: 100%; display: block; }
+.gfx-svg a { cursor: pointer; }
+.gfx-svg a:hover * { stroke: #2563eb !important; fill-opacity: 1; }
+.gfx-svg a:hover text, .gfx-svg a.on text { fill: #2563eb !important; font-weight: 700; }
+.gfx-svg a.on * { stroke: #dc2626 !important; }
+.gfx-svg a.on text { fill: #dc2626 !important; }
+.gfx-svg a.nocode { opacity: .45; }
+.gfx-parts { max-height: 640px; overflow: auto; }
+@media (max-width: 1100px) { .gfx-split, .gfx-body { grid-template-columns: 1fr; } .gfx-svg { height: 480px; } }
+.gfx-tag { margin-left: 6px; font-size: 10px; font-weight: 500; color: #2563eb; border: 1px solid #bfd3fb; border-radius: 4px; padding: 0 4px; vertical-align: 1px; }
+
+/* Μεταφράσεις */
+.tr-bar { gap: 10px; align-items: center; margin-bottom: 12px; flex-wrap: wrap; }
+.tr-bar input { flex: 1; min-width: 220px; }
+.tr-prog { width: 160px; height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.tr-prog div { height: 100%; background: #2e9d5b; }
+.tr-table td { vertical-align: top; }
+.tr-table input { width: 100%; box-sizing: border-box; }
+.tr-table input.tr-dirty { border-color: var(--primary); background: #f3f7ff; }
+.tr-table tr.tr-ok td { background: #f1faf4; }
+.tr-de { font-weight: 600; }
+.tr-ex { font-size: 12px; margin-top: 3px; }
+.tr-opts { display: flex; flex-wrap: wrap; gap: 6px; }
+.tr-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 4px 3px 10px; border: 1px solid var(--line); border-radius: 14px; background: #fff; cursor: pointer; font-size: 13px; }
+.tr-chip:hover { border-color: var(--primary); }
+.tr-chip.ai { border-style: dashed; }
+.tr-chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+.tr-copy { border: 0; background: transparent; cursor: pointer; color: inherit; opacity: .55; font-size: 13px; padding: 0 4px; }
+.tr-copy:hover { opacity: 1; }
+.tr-act { white-space: nowrap; text-align: right; }
+.tr-err { color: var(--danger); font-size: 12px; margin-top: 3px; }
+.tr-pager { justify-content: center; gap: 14px; margin: 16px 0; align-items: center; }

@@ -9,6 +9,7 @@ import vehicles from './routes/vehicles.js';
 import parts from './routes/parts.js';
 import templates from './routes/templates.js';
 import exportRoutes from './routes/export.js';
+import translations from './routes/translations.js';
 import { ensureDefaults } from './seed.js';
 
 
@@ -35,6 +36,7 @@ app.use('/api/catalog', requireAuth, catalog);
 app.use('/api/vehicles', requireAuth, vehicles);
 app.use('/api/parts', requireAuth, parts);
 app.use('/api/templates', requireAuth, templates);
+app.use('/api/translations', requireAuth, translations);
 app.use('/api', (req, res) => res.status(404).json({ error: 'Not found' }));
 
 // React build
@@ -47,7 +49,7 @@ if (fs.existsSync(DIST)) {
 app.use((err, req, res, next) => {
   if (err.name === 'CastError') return res.status(400).json({ error: 'Μη έγκυρο id' });
   if (err.code === 11000) return res.status(409).json({ error: 'Διπλότυπη εγγραφή' });
-  console.error(err);
+  if (!err.status || err.status >= 500) console.error(err);
   res.status(err.status || 500).json({ error: err.message || 'Σφάλμα διακομιστή' });
 });
 
